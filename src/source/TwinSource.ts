@@ -1,0 +1,38 @@
+import type { AuditEntry, BedStatus, DemoUser, FaultInjection, Id, RunMode } from '@/domain/types';
+import type { TwinEngine } from '@/engine/engine';
+
+export type Command =
+  | { type: 'startRun'; scenarioId: Id; mode: RunMode; faults?: FaultInjection[] }
+  | { type: 'next' }
+  | { type: 'pause' }
+  | { type: 'resume' }
+  | { type: 'endRun' }
+  | { type: 'reset' }
+  | { type: 'setSpeed'; speed: number }
+  | { type: 'setMode'; mode: RunMode }
+  | { type: 'ackAlarm'; alarmId: Id }
+  | { type: 'commentAlarm'; alarmId: Id; text: string }
+  | { type: 'setBedStatus'; bedId: Id; to: BedStatus; reason?: string };
+
+export type CommandResult = { ok: true } | { ok: false; error: string };
+
+export interface ClockState {
+  playing: boolean;
+  speed: number;
+}
+
+/**
+ * The only way the UI talks to the twin. Today it is backed by the in-browser
+ * simulation (SimulatedSource). A future RemoteSource can implement the same
+ * interface over REST + WebSocket, with permissions enforced server-side.
+ */
+export interface TwinSource {
+  readonly kind: 'simulated' | 'remote';
+  readonly twin: TwinEngine;
+  readonly clock: ClockState;
+  readonly audit: AuditEntry[];
+  subscribe(fn: () => void): () => void;
+  command(cmd: Command, user: DemoUser): CommandResult;
+  start(): void;
+  stop(): void;
+}

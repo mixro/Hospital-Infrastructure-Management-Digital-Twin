@@ -1,0 +1,135 @@
+/**
+ * Seed: simulation parameters and scenarios.
+ *
+ * Timings are compressed for demonstration and are NOT real equipment timings.
+ * Every value is configurable.
+ */
+import type { Scenario, SimParams } from '@/domain/types';
+
+export const SEED = 20261211;
+
+export const DEFAULT_PARAMS: SimParams = {
+  gen: {
+    crankS: 4,
+    rampS: 6,
+    stableS: 3,
+    maxStartAttempts: 3,
+    reachRatedTimeoutS: 20,
+    cooldownS: 20,
+    vBand: [380, 420],
+    fBand: [49.5, 50.5],
+    loadLimit: 1.0,
+    overloadTrip: 1.1,
+    overloadTripS: 8,
+    fuelLPerKwh: 0.27,
+  },
+  ats: {
+    lossDetectS: 2,
+    transferDelayS: 2,
+    neutralS: 1,
+    retransferS: 15,
+  },
+  ups: {
+    rechargeKw: 10,
+    efficiency: 0.95,
+    lowSocPct: 20,
+  },
+  autoRestoreAfterS: 90,
+  loadShedding: true,
+};
+
+export const SCENARIOS: Scenario[] = [
+  {
+    id: 'grid-failure',
+    name: 'National grid failure',
+    description: 'Grid supply is lost. UPS systems hold critical loads, both generators start, ATS-1 transfers the essential board, then the grid returns and the system retransfers.',
+    gridFailure: true,
+    faults: [],
+    requires: 'sim.run',
+  },
+  {
+    id: 'one-gen-unavailable',
+    name: 'Grid failure, GEN-1 out for maintenance',
+    description: 'GEN-1 is locked out before the failure. GEN-2 alone cannot carry the full essential load, so sheddable loads are shed by priority.',
+    gridFailure: true,
+    faults: [{ kind: 'gen_unavailable', target: 'GEN-1' }],
+    requires: 'sim.run',
+  },
+  {
+    id: 'gen-fail-to-start',
+    name: 'Grid failure, GEN-1 fails to start',
+    description: 'GEN-1 cranks three times and latches a fail-to-start alarm. GEN-2 picks up the essential board with load shedding.',
+    gridFailure: true,
+    faults: [{ kind: 'gen_fail_to_start', target: 'GEN-1' }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'gen-fail-to-reach-rated',
+    name: 'Grid failure, GEN-2 fails to reach rated voltage',
+    description: 'GEN-2 starts but its voltage never enters the acceptance band, so it is never allowed onto the bus. GEN-1 carries the load.',
+    gridFailure: true,
+    faults: [{ kind: 'gen_fail_to_reach_rated', target: 'GEN-2' }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'ats-fail-to-transfer',
+    name: 'Grid failure, ATS-1 fails to transfer',
+    description: 'Generators are ready but ATS-1 does not transfer. The essential board stays dead and the UPS batteries run down in modelled time.',
+    gridFailure: true,
+    faults: [{ kind: 'ats_fail_to_transfer', target: 'ATS-1' }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'ups-low-battery',
+    name: 'Grid failure with UPS-1 battery at 1%',
+    description: 'UPS-1 starts the event with a nearly empty battery and cannot bridge the gap until the generators take over.',
+    gridFailure: true,
+    faults: [{ kind: 'ups_low_battery', target: 'UPS-1' }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'ups-overload',
+    name: 'UPS-2 overload',
+    description: 'Critical load on UPS-2 rises above its rating. On mains it goes to static bypass; if mains is lost it shuts down.',
+    gridFailure: false,
+    faults: [{ kind: 'ups_overload', target: 'UPS-2', atS: 5 }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'gen-overload',
+    name: 'Grid failure, GEN-2 overload (no load shedding)',
+    description: 'GEN-1 is unavailable and automatic load shedding is disabled. GEN-2 is overloaded and trips on its overload protection.',
+    gridFailure: true,
+    faults: [
+      { kind: 'gen_unavailable', target: 'GEN-1' },
+      { kind: 'disable_load_shedding', target: 'ESS-DB' },
+    ],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'feeder-fault',
+    name: 'Essential feeder fault: theatre HVAC',
+    description: 'The theatre HVAC feeder on ESS-DB trips on a fault while the grid is healthy.',
+    gridFailure: false,
+    faults: [{ kind: 'feeder_trip', target: 'LD-THR-ESS', atS: 5 }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'comms-loss',
+    name: 'Transformer monitoring communication loss',
+    description: 'TX-1 stops reporting. Its values turn stale instead of staying green.',
+    gridFailure: false,
+    faults: [{ kind: 'comms_loss', target: 'TX-1', atS: 3 }],
+    requires: 'sim.run',
+  },
+];
+
+export function mergeParams(base: SimParams, over?: Scenario['params']): SimParams {
+  if (!over) return structuredClone(base);
+  const out = structuredClone(base) as unknown as Record<string, unknown>;
+  for (const [k, v] of Object.entries(over)) {
+    if (v && typeof v === 'object' && !Array.isArray(v)) out[k] = { ...(out[k] as object), ...v };
+    else if (v !== undefined) out[k] = v;
+  }
+  return out as unknown as SimParams;
+}

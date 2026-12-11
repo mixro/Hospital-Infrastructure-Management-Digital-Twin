@@ -1,0 +1,294 @@
+import {
+  Activity,
+  Bell,
+  Box,
+  BedDouble,
+  Building2,
+  ChevronDown,
+  ClipboardList,
+  Droplets,
+  FileBarChart,
+  Flame,
+  Gauge,
+  Menu,
+  Moon,
+  Settings,
+  ShieldAlert,
+  Sun,
+  ArrowUpDown,
+  Wind,
+  Wrench,
+  X,
+  Zap,
+  FlaskConical,
+} from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { ROLE_LABEL } from '@/domain/permissions';
+import { worst } from '@/domain/status';
+import type { Role, Status } from '@/domain/types';
+import { STAGES } from '@/engine/engine';
+import { fmtRunClock, fmtTime } from '@/lib/format';
+import { HOSPITAL } from '@/seed/hospital';
+import { useTwin, useTwinStore, source } from '@/store/twinStore';
+import { Pill, sevTone, statusTone, ToneIcon, toneText } from '@/ui';
+
+export const NAV: { to: string; label: string; icon: ReactNode }[] = [
+  { to: '/', label: 'Overview', icon: <Gauge size={17} /> },
+  { to: '/3d', label: '3D hospital model', icon: <Box size={17} /> },
+  { to: '/beds', label: 'Beds & wards', icon: <BedDouble size={17} /> },
+  { to: '/electrical', label: 'Electrical', icon: <Zap size={17} /> },
+  { to: '/hvac', label: 'HVAC', icon: <Wind size={17} /> },
+  { to: '/medical-gas', label: 'Medical gas', icon: <FlaskConical size={17} /> },
+  { to: '/water', label: 'Water', icon: <Droplets size={17} /> },
+  { to: '/lifts', label: 'Lifts', icon: <ArrowUpDown size={17} /> },
+  { to: '/fire', label: 'Fire & safety', icon: <Flame size={17} /> },
+  { to: '/simulation', label: 'Simulation Center', icon: <Activity size={17} /> },
+  { to: '/assets', label: 'Assets & maintenance', icon: <Wrench size={17} /> },
+  { to: '/alarms', label: 'Alarms & events', icon: <ShieldAlert size={17} /> },
+  { to: '/reports', label: 'Reports & analytics', icon: <FileBarChart size={17} /> },
+  { to: '/admin', label: 'Administration', icon: <Settings size={17} /> },
+];
+
+function SimBanner() {
+  const { twin } = useTwin();
+  const run = useTwinStore((s) => s.run);
+  const rs = twin.rs;
+  if (!rs || rs.complete) return null;
+  const st = STAGES.find((s) => s.id === rs.stage)!;
+  const playing = source.clock.playing;
+  return (
+    <div className="sim-stripes no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-1.5 font-mono text-[12.5px] font-semibold text-white" role="status">
+      <span>SIMULATION MODE — VALUES ARE NOT LIVE EQUIPMENT DATA</span>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span>
+          {rs.run.id} · {rs.scenario.name}
+        </span>
+        <span>{fmtRunClock(twin.t - rs.run.startT)}</span>
+        {rs.scenario.gridFailure && (
+          <span>
+            Stage {st.n}: {st.label}
+            {rs.blocked ? ' (blocked)' : ''}
+          </span>
+        )}
+        <span>{playing ? `running ${source.clock.speed}×` : 'paused'}</span>
+        <Link to="/simulation" className="underline">
+          Controls
+        </Link>
+        <button className="rounded border border-white/60 px-2 py-0.5 hover:bg-white/15" onClick={() => run({ type: 'reset' })}>
+          Reset
+        </button>
+      </span>
+    </div>
+  );
+}
+
+function SystemStatus() {
+  const { twin, v } = useTwin();
+  const status: Status = useMemo(() => {
+    void v;
+    const act = twin.alarms.active();
+    return worst(act.map((a) => (a.severity === 'critical' ? 'critical' : a.severity === 'warning' ? 'warning' : 'normal')));
+  }, [twin, v]);
+  const tone = statusTone[status];
+  return (
+    <span className={`hidden items-center gap-1.5 text-[13px] md:inline-flex ${toneText[tone]}`} title="Worst active alarm severity across all subsystems">
+      <ToneIcon tone={tone} /> System {status === 'normal' ? 'normal' : status}
+    </span>
+  );
+}
+
+function Notifications() {
+  const { twin, v } = useTwin();
+  const tz = useTwinStore((s) => s.tz);
+  const [open, setOpen] = useState(false);
+  const act = useMemo(() => {
+    void v;
+    return twin.alarms
+      .active()
+      .slice()
+      .sort((a, b) => (a.severity === b.severity ? b.firstT - a.firstT : a.severity === 'critical' ? -1 : b.severity === 'critical' ? 1 : a.severity === 'warning' ? -1 : 1));
+  }, [twin, v]);
+  const crit = act.filter((a) => a.severity === 'critical').length;
+  return (
+    <div className="relative">
+      <button
+        className="relative flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc"
+        aria-label={`Notifications: ${act.length} active alarms`}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <Bell size={18} />
+        {act.length > 0 && (
+          <span className={`absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center font-mono text-[11px] font-bold text-white ${crit ? 'bg-crit' : 'bg-warn'}`}>{act.length}</span>
+        )}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-[min(380px,90vw)] rounded-md border border-line bg-panel shadow-xl">
+          <div className="flex items-center justify-between border-b border-line px-3 py-2 text-[13px]">
+            <b>Active alarms ({act.length})</b>
+            <Link to="/alarms" className="text-acc" onClick={() => setOpen(false)}>
+              Open alarm list
+            </Link>
+          </div>
+          <ul className="max-h-[60vh] overflow-auto">
+            {act.length === 0 && <li className="p-3 text-[13px] text-mute">No active alarms.</li>}
+            {act.slice(0, 12).map((a) => (
+              <li key={a.id} className="flex gap-2 border-b border-line px-3 py-2 text-[13px] last:border-0">
+                <span className={toneText[sevTone[a.severity]]}>
+                  <ToneIcon tone={sevTone[a.severity]} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">
+                    <b>{a.assetId}</b> {a.title}
+                  </span>
+                  <span className="text-[12px] text-mute">
+                    {fmtTime(a.firstAt, tz)} · {a.state} {a.runId ? `· ${a.runId}` : ''}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UserMenu() {
+  const role = useTwinStore((s) => s.role);
+  const setRole = useTwinStore((s) => s.setRole);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative">
+      <button className="flex min-h-10 items-center gap-2 rounded-md border border-line px-2.5 text-[13px] hover:border-acc" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="hidden text-mute sm:inline">Role:</span> {ROLE_LABEL[role]} <ChevronDown size={14} />
+      </button>
+      {open && (
+        <div className="absolute right-0 z-40 mt-2 w-72 rounded-md border border-line bg-panel p-2 shadow-xl">
+          <p className="mb-2 rounded bg-warn/10 p-2 text-[12px] text-warn">
+            Demo roles only. This frontend-only build checks permissions in the browser, so it is not a security control.
+          </p>
+          {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
+            <button
+              key={r}
+              className={`block w-full rounded px-2 py-2 text-left text-[13.5px] hover:bg-panel-2 ${r === role ? 'text-acc' : ''}`}
+              onClick={() => {
+                setRole(r);
+                setOpen(false);
+              }}
+            >
+              {ROLE_LABEL[r]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Toast() {
+  const toast = useTwinStore((s) => s.toast);
+  if (!toast) return null;
+  return (
+    <div role="alert" className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-[13.5px] shadow-xl ${toast.tone === 'error' ? 'border-crit bg-[#3a1717] text-white' : 'border-ok bg-[#143325] text-white'}`}>
+      {toast.text}
+    </div>
+  );
+}
+
+export default function Layout({ children }: { children: ReactNode }) {
+  const [drawer, setDrawer] = useState(false);
+  const theme = useTwinStore((s) => s.theme);
+  const setTheme = useTwinStore((s) => s.setTheme);
+  const { twin } = useTwin();
+  const tz = useTwinStore((s) => s.tz);
+  const loc = useLocation();
+  const nav = (
+    <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
+      {NAV.map((n) => (
+        <NavLink
+          key={n.to}
+          to={n.to}
+          end={n.to === '/'}
+          onClick={() => setDrawer(false)}
+          className={({ isActive }) =>
+            `flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] ${isActive ? 'bg-panel-2 text-ink shadow-[inset_3px_0_0_var(--acc)]' : 'text-mute hover:bg-panel-2 hover:text-ink'}`
+          }
+        >
+          {n.icon}
+          {n.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+  return (
+    <div data-theme={theme} className="flex min-h-full bg-bg text-ink">
+      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-line bg-panel lg:block">
+        <Brand />
+        {nav}
+      </aside>
+      {drawer && (
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
+          <div className="w-64 overflow-y-auto border-r border-line bg-panel">
+            <div className="flex items-center justify-between pr-2">
+              <Brand />
+              <button aria-label="Close menu" className="p-2" onClick={() => setDrawer(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            {nav}
+          </div>
+          <button aria-label="Close menu" className="flex-1 bg-black/50" onClick={() => setDrawer(false)} />
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <SimBanner />
+        <header className="no-print flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
+          <button className="flex h-10 w-10 items-center justify-center rounded-md border border-line lg:hidden" aria-label="Open menu" onClick={() => setDrawer(true)}>
+            <Menu size={18} />
+          </button>
+          <label className="flex items-center gap-2 text-[13px]">
+            <Building2 size={16} className="text-mute" aria-hidden />
+            <span className="sr-only">Site</span>
+            <select className="min-h-10 rounded-md border border-line bg-panel-2 px-2 text-[13.5px]" defaultValue={HOSPITAL.sites[0].id} aria-label="Hospital site">
+              {HOSPITAL.sites.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {HOSPITAL.shortName} · {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Pill tone="sim">Demo data</Pill>
+          <SystemStatus />
+          <span className="ml-auto hidden font-mono text-[12.5px] text-mute md:inline" title="Simulated clock, shown in your time zone">
+            {fmtTime(twin.iso(), tz)} {tz}
+          </span>
+          <button className="flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc" aria-label="Toggle light or dark theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          <Notifications />
+          <UserMenu />
+        </header>
+        <main key={loc.pathname} className="min-w-0 flex-1 p-3 md:p-4">
+          {children}
+        </main>
+        <footer className="no-print border-t border-line px-4 py-2 text-[12px] text-faint">
+          {HOSPITAL.name} is fictional. All values are simulated demonstration data, not engineering, clinical or regulatory guidance. Monitoring and simulation only: no control of real equipment.
+        </footer>
+      </div>
+      <Toast />
+    </div>
+  );
+}
+
+function Brand() {
+  return (
+    <Link to="/" className="block border-b border-line px-4 py-3">
+      <span className="flex items-center gap-2 font-display text-[17px] font-semibold text-ink">
+        <ClipboardList size={18} className="text-acc" aria-hidden /> {HOSPITAL.shortName} twin
+      </span>
+      <span className="block text-[12px] text-mute">Infrastructure digital twin · fictional site</span>
+    </Link>
+  );
+}

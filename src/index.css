@@ -1,0 +1,166 @@
+@import "tailwindcss";
+
+/* Command-room theme following high-performance HMI practice:
+   neutral greys for equipment, colour reserved for state. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1315;
+  --panel: #171c1f;
+  --panel-2: #1d2427;
+  --line: #2a3338;
+  --line-2: #3a464b;
+  --ink: #e4e9e7;
+  --mute: #96a2a6;
+  --faint: #6c787c;
+  --wire-live: #e9f0ef;
+  --wire-dead: #3d474b;
+  --acc: #5b9dff;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #eef0ee;
+  --panel: #ffffff;
+  --panel-2: #f5f6f4;
+  --line: #dde1de;
+  --line-2: #c4cac6;
+  --ink: #15191b;
+  --mute: #56616a;
+  --faint: #7d878c;
+  --wire-live: #1b2226;
+  --wire-dead: #b7bfbb;
+  --acc: #1d5fd6;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-acc: var(--acc);
+  --color-ok: #3fbf7f;
+  --color-warn: #e3a32b;
+  --color-crit: #ef5350;
+  --color-off: #7d878c;
+  --color-sim: #5b9dff;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 6px;
+}
+.sim-stripes {
+  background-color: #1b3f86;
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 10px, transparent 10px 20px);
+}
+/* Single-line diagram */
+.wire {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: square;
+}
+.wire.dead {
+  stroke: var(--wire-dead);
+  stroke-dasharray: 5 5;
+}
+.wire.live {
+  stroke: var(--mute);
+}
+.wire.flow {
+  stroke: var(--wire-live);
+}
+.flowfx {
+  fill: none;
+  stroke: var(--panel);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 11;
+  animation: flow 0.9s linear infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flowfx {
+    animation: none;
+  }
+}
+.sld text {
+  font-family: var(--font-sans);
+  fill: var(--ink);
+}
+.sld .lbl {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+}
+.sld .val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  fill: var(--mute);
+}
+.sld .eq {
+  cursor: pointer;
+}
+.sld .eq:hover .ring,
+.sld .eq.sel .ring {
+  stroke: var(--acc);
+  stroke-width: 3;
+}
+.sld .eq:focus {
+  outline: none;
+}
+.sld .eq:focus-visible .ring {
+  stroke: var(--acc);
+  stroke-width: 4;
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+  }
+}

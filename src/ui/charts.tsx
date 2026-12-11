@@ -1,0 +1,115 @@
+import { useMemo } from 'react';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend, Bar, BarChart } from 'recharts';
+import { fmtNum, fmtTime } from '@/lib/format';
+import { useTwin, useTwinStore } from '@/store/twinStore';
+import { Empty } from '.';
+
+export const SERIES_COLORS = ['#5b9dff', '#3fbf7f', '#e3a32b', '#c27cf0', '#4fc1c6', '#ef8a62'];
+
+const axis = { stroke: 'var(--faint)', fontSize: 11.5, tickLine: false } as const;
+const tip = {
+  contentStyle: { background: 'var(--panel)', border: '1px solid var(--line-2)', borderRadius: 6, fontSize: 12.5, color: 'var(--ink)' },
+  labelStyle: { color: 'var(--mute)' },
+};
+
+/** Line chart of telemetry trend buffers (simulated clock on the x axis). */
+export function TrendChart({
+  series,
+  height = 220,
+  windowS = 600,
+  unit,
+  domain,
+}: {
+  series: { pointId: string; label: string; color?: string }[];
+  height?: number;
+  windowS?: number;
+  unit?: string;
+  domain?: [number | 'auto', number | 'auto'];
+}) {
+  const { twin, v } = useTwin();
+  const tz = useTwinStore((s) => s.tz);
+  const data = useMemo(() => {
+    void v;
+    const from = twin.t - windowS;
+    const map = new Map<number, Record<string, number>>();
+    for (const s of series) {
+      for (const p of twin.tel.trends.get(s.pointId) ?? []) {
+        if (p.t < from) continue;
+        const row = map.get(p.t) ?? { t: p.t };
+        row[s.pointId] = p.v;
+        map.set(p.t, row);
+      }
+    }
+    return [...map.values()].sort((a, b) => a.t - b.t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [twin, v, windowS, series.map((s) => s.pointId).join()]);
+  if (data.length < 2) return <Empty>Collecting trend data…</Empty>;
+  return (
+    <div style={{ height }} className="w-full">
+      <ResponsiveContainer>
+        <LineChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke="var(--line)" vertical={false} />
+          <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(t) => fmtTime(twin.iso(t), tz).slice(0, 5)} {...axis} minTickGap={40} />
+          <YAxis {...axis} width={52} domain={domain ?? ['auto', 'auto']} tickFormatter={(x) => fmtNum(x, Math.abs(x) < 10 ? 1 : 0)} />
+          <Tooltip {...tip} labelFormatter={(t) => fmtTime(twin.iso(Number(t)), tz)} formatter={(val, name) => [`${fmtNum(Number(val), 1)}${unit ? ` ${unit}` : ''}`, series.find((s) => s.pointId === name)?.label ?? name]} />
+          {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name) => series.find((s) => s.pointId === name)?.label ?? name} />}
+          {series.map((s, i) => (
+            <Line key={s.pointId} dataKey={s.pointId} stroke={s.color ?? SERIES_COLORS[i % SERIES_COLORS.length]} dot={false} strokeWidth={2} isAnimationActive={false} connectNulls />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Simple bar chart for categorical data. */
+export function Bars({
+  data,
+  keys,
+  height = 220,
+  unit,
+  xKey = 'name',
+  stacked,
+}: {
+  data: Record<string, string | number>[];
+  keys: { key: string; label: string; color?: string }[];
+  height?: number;
+  unit?: string;
+  xKey?: string;
+  stacked?: boolean;
+}) {
+  if (!data.length) return <Empty>No data.</Empty>;
+  return (
+    <div style={{ height }} className="w-full">
+      <ResponsiveContainer>
+        <BarChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke="var(--line)" vertical={false} />
+          <XAxis dataKey={xKey} {...axis} interval={0} angle={data.length > 8 ? -35 : 0} textAnchor={data.length > 8 ? 'end' : 'middle'} height={data.length > 8 ? 56 : 24} />
+          <YAxis {...axis} width={44} />
+          <Tooltip {...tip} cursor={{ fill: 'var(--panel-2)' }} formatter={(val, name) => [`${fmtNum(Number(val), 1)}${unit ? ` ${unit}` : ''}`, keys.find((k) => k.key === name)?.label ?? name]} />
+          {keys.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name) => keys.find((k) => k.key === name)?.label ?? name} />}
+          {keys.map((k, i) => (
+            <Bar key={k.key} dataKey={k.key} fill={k.color ?? SERIES_COLORS[i % SERIES_COLORS.length]} stackId={stacked ? 's' : undefined} isAnimationActive={false} radius={stacked ? 0 : [2, 2, 0, 0]} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Horizontal HTML meter row. */
+export function Meter({ label, value, max = 100, unit = '%', tone = 'sim', right }: { label: string; value: number; max?: number; unit?: string; tone?: 'ok' | 'warn' | 'crit' | 'sim' | 'off'; right?: string }) {
+  const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  const col = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', sim: 'bg-sim', off: 'bg-off' }[tone];
+  return (
+    <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 text-[12.5px]">
+      <span className="truncate text-mute" title={label}>
+        {label}
+      </span>
+      <span className="h-2.5 overflow-hidden rounded-sm bg-panel-2" role="meter" aria-valuenow={value} aria-valuemax={max} aria-label={label}>
+        <span className={`block h-full ${col}`} style={{ width: `${pct}%` }} />
+      </span>
+      <span className="whitespace-nowrap text-right font-mono tnum">{right ?? `${fmtNum(value, 0)}${unit}`}</span>
+    </div>
+  );
+}

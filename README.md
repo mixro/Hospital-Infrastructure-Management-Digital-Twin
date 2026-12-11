@@ -1,0 +1,107 @@
+# Hospital Infrastructure Management Digital Twin
+
+A frontend-only React + Vite + TypeScript digital twin of a **fictional** 520-bed referral hospital
+("Meridian Referral Hospital"). It shows realistic but **simulated** data and lets you run
+infrastructure scenarios (national-grid failure, generator / ATS / UPS faults, load shedding,
+feeder trips, communication loss) and watch the impact on equipment, departments, alarms and beds.
+
+> All values are simulated demonstration data. The hospital, equipment ratings, loads, thresholds
+> and timings are illustrative, configurable assumptions, not engineering, clinical or regulatory
+> guidance. The app is monitoring and simulation only: it never connects to or controls real equipment.
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # engine and domain tests (Vitest)
+npm run typecheck  # TypeScript
+npm run lint       # ESLint
+npm run build      # production build in dist/
+```
+
+Requires Node 20+ (Netlify uses Node 22, see `netlify.toml`).
+
+## Deploying to Netlify
+
+The repo includes `netlify.toml`: build command `npm run build`, publish directory `dist`, and an
+SPA redirect so deep links such as `/electrical` work. Connect the repository in Netlify and deploy;
+no environment variables are needed.
+
+## Architecture
+
+```
+UI modules (src/features/*)        read only through selectors / useTwin()
+        │
+Twin store (src/store/twinStore)   zustand: version counter, demo role, time zone, theme
+        │  subscribe() · command()
+TwinSource (src/source)            interface; SimulatedSource today, RemoteSource later
+        │
+TwinEngine (src/engine)            deterministic, seeded tick pipeline
+   ├─ ElectricalModel              generator / ATS / UPS state machines, energisation solver,
+   │                               load flow, automatic load shedding
+   ├─ subsystem models             HVAC, medical gas, water, lifts, fire (Phase 2)
+   ├─ BedModel                     bed statuses, transitions, synthetic churn
+   ├─ Telemetry                    points, readings (source + quality), trend buffers, staleness
+   └─ AlarmBook                    de-duplicated alarms, acknowledge, comments
+        │
+Seed / configuration (src/seed)    hospital hierarchy, wards, topology, loads, scenarios, params
+```
+
+Key rules the code follows:
+
+- **One source of truth.** Every diagram, card, chart and alarm is derived from the engine state.
+  The single-line diagram is drawn from the configured topology, not hand-placed graphics.
+- **Deterministic.** Same seed + scenario + commands ⇒ the same event log (covered by tests).
+- **Data provenance.** Every reading carries its source (`simulated`, `measured`, `manual`,
+  `calculated`) and quality (`good`, `uncertain`, `bad`, `stale`); stale values are shown as stale.
+- **Configurable.** Ratings, loads, shed priorities, delays, bands, thresholds and topology live in
+  `src/seed/*`.
+- **UTC inside, local outside.** Timestamps are stored in UTC and shown in the user's time zone.
+
+### Deviation from the original brief
+
+The brief proposed Next.js + NestJS + PostgreSQL. This build is frontend-only (React + Vite) for
+Netlify. Consequences:
+
+- The simulation engine runs in the browser behind the `TwinSource` interface, so a backend can be
+  added later without rewriting the UI.
+- **Roles are demo roles.** Permissions are modelled and checked in the command layer, but anyone can
+  switch role in a static site, so this is **not** a security control. Real use needs server-side
+  authentication and authorisation.
+- Run history, comments and bed edits live in the browser session only.
+
+## Folder structure
+
+```
+src/
+  app/          shell, navigation, routes
+  domain/       types, bed rules, permissions, status helpers (+ tests)
+  engine/       engine, electrical model, telemetry, alarms, beds, subsystems (+ tests)
+  seed/         fictional hospital, electrical topology, assets, scenarios, parameters
+  source/       TwinSource interface and SimulatedSource
+  store/        zustand store and hooks
+  features/     one folder per module (overview, beds, electrical, simulation, alarms, ...)
+  ui/           shared components (status pills, source badges, values, charts)
+  lib/          formatting helpers
+```
+
+## Grid-failure simulation stages
+
+1. Normal grid operation
+2. Grid failure (UPS carries critical loads, unbacked loads lose supply)
+3. Generator start-up (crank, ramp, must hold V and f inside the band before it may close)
+4. ATS transfer (transfer delay, neutral, close on emergency)
+5. Generator operation (loading, remaining capacity, load shedding if over limit)
+6. Grid restoration (grid must stay healthy for the retransfer delay, retransfer, generator cooldown)
+
+Guided mode pauses at each stage; automatic mode runs through and restores the grid after a
+configurable time. Faults branch the same state machines rather than playing separate animations.
+
+## Build phases
+
+- **Phase 1:** shell, seeded hospital, overview, beds & wards, electrical twin, grid-failure
+  simulation with fault scenarios, alarms & events.
+- **Phase 2:** HVAC, medical gas, water, lifts, fire & safety.
+- **Phase 3:** 3D hospital model.
+- **Phase 4:** assets & maintenance, reports & analytics, administration.
