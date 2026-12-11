@@ -221,7 +221,9 @@ const REPORTS: Report[] = [
         e.jobs++;
         by.set(w.assetId, e);
       }
-      const rows = [...by.entries()].sort((a, b) => b[1].planned + b[1].unplanned - (a[1].planned + a[1].unplanned)).map(([id, e]) => [id, assetById.get(id)?.name ?? id, humanState(assetById.get(id)?.subsystem ?? ''), n1(e.planned), n1(e.unplanned), n1(e.planned + e.unplanned), e.jobs]);
+      const rows = [...by.entries()]
+        .sort((a, b) => b[1].planned + b[1].unplanned - (a[1].planned + a[1].unplanned))
+        .map(([id, e]) => [id, assetById.get(id)?.name ?? id, humanState(assetById.get(id)?.subsystem ?? ''), n1(e.planned), n1(e.unplanned), n1(e.planned + e.unplanned), e.jobs]);
       return {
         kpis: [
           { label: 'Planned downtime', value: `${fmtNum(sum(rows.map((r) => Number(r[3]))), 1)} h` },
@@ -370,15 +372,24 @@ export default function ReportsPage() {
   const days = all.filter((d) => d.date >= from && d.date <= to);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const built = useMemo(() => report.build({ twin, days, from, to, tz }), [report, from, to, tz, twin, v]);
-  const exportCsv = () => downloadText(`${report.id}_${from}_${to}.csv`, toCsv([[`# ${report.title}`], [`# Basis: ${BASIS_LABEL[report.basis]}`], [`# Range: ${from} to ${to}`], built.columns, ...built.rows]));
+  const exportCsv = () =>
+    downloadText(`${report.id}_${from}_${to}.csv`, toCsv([[`# ${report.title}`], [`# Basis: ${BASIS_LABEL[report.basis]}`], [`# Range: ${from} to ${to}`], built.columns, ...built.rows]));
   const rangeApplies = report.basis !== 'session';
   return (
     <div className="space-y-3">
-      <PageHeader title="Reports & analytics" sub="Filterable reports with CSV export and a printable layout. Each report states whether it comes from synthetic history, synthetic records or this session's simulated twin." />
+      <PageHeader
+        title="Reports & analytics"
+        sub="Filterable reports with CSV export and a printable layout. Each report states whether it comes from synthetic history, synthetic records or this session's simulated twin."
+      />
       <div className="grid items-start gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav className="no-print rounded-md border border-line bg-panel p-1.5" aria-label="Reports">
           {REPORTS.map((r) => (
-            <button key={r.id} onClick={() => set({ r: r.id })} aria-current={r.id === report.id ? 'page' : undefined} className={`block w-full rounded px-2 py-1.5 text-left text-[13.5px] ${r.id === report.id ? 'bg-acc/15 text-ink' : 'text-mute hover:bg-panel-2 hover:text-ink'}`}>
+            <button
+              key={r.id}
+              onClick={() => set({ r: r.id })}
+              aria-current={r.id === report.id ? 'page' : undefined}
+              className={`block w-full rounded px-2 py-1.5 text-left text-[13.5px] ${r.id === report.id ? 'bg-acc/15 text-ink' : 'text-mute hover:bg-panel-2 hover:text-ink'}`}
+            >
               {r.title}
             </button>
           ))}
@@ -386,6 +397,7 @@ export default function ReportsPage() {
         <div className="min-w-0 space-y-3">
           <Panel
             title={report.title}
+            storeKey="report"
             right={
               <div className="no-print flex flex-wrap gap-1.5">
                 <Btn small onClick={exportCsv}>

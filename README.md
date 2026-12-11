@@ -124,6 +124,9 @@ src/
   new alarms, alarm counts on the navigation, a bell that shakes on new critical alarms, icons per
   subsystem and event type, animated KPI values, turning fans and pumps, gliding lift cars, a
   spinning ring on running generators and moving water in tanks.
+- **Room when you need it:** every titled section on every page collapses from its header, and each
+  page has **Collapse all / Expand all**. The sidebar collapses to an icon rail, and the 3D model has a
+  **Wide view** that gives the building the full width. These choices are remembered in this browser.
 - All animation is switched off for users who set "reduce motion" in their operating system.
 
 ## Grid-failure simulation stages

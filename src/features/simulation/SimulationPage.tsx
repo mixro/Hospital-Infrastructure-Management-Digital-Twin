@@ -75,7 +75,11 @@ function Outcome() {
       <p className="text-mute">{o.summary.charAt(0).toUpperCase() + o.summary.slice(1)}</p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2">
         <Kpi label="Run duration" value={fmtRunClock(o.durationS).slice(2)} tone="sim" />
-        <Kpi label="Essential restored after" value={o.essentialRestoredAfterS !== undefined ? `${fmtNum(o.essentialRestoredAfterS, 1)} s` : 'never'} tone={o.essentialRestoredAfterS !== undefined ? 'ok' : 'crit'} />
+        <Kpi
+          label="Essential restored after"
+          value={o.essentialRestoredAfterS !== undefined ? `${fmtNum(o.essentialRestoredAfterS, 1)} s` : 'never'}
+          tone={o.essentialRestoredAfterS !== undefined ? 'ok' : 'crit'}
+        />
         <Kpi label="Critical load lost" value={`${fmtNum(o.criticalLossS)} s`} tone={o.criticalLossS > 0 ? 'crit' : 'ok'} />
         <Kpi label="Peak generator load" value={`${fmtNum(o.maxGenLoadPct)}%`} tone={o.maxGenLoadPct > 100 ? 'crit' : o.maxGenLoadPct > 90 ? 'warn' : 'ok'} />
         <Kpi label="ATS transfers" value={o.transfers} tone="sim" />
@@ -211,6 +215,7 @@ export default function SimulationPage() {
 
         <div className="min-w-0 space-y-3">
           <Panel
+            storeKey="run"
             title={active ? `${rs!.run.id} · ${rs!.scenario.name}` : rs?.complete ? `Last run: ${rs.run.id}` : 'No simulation running'}
             right={
               active ? (
@@ -267,7 +272,13 @@ export default function SimulationPage() {
                       <td className="py-1">{r.scenarioName}</td>
                       <td className="py-1 font-mono text-[12px]">{fmtTime(r.startedAt, tz)}</td>
                       <td className="py-1 font-mono text-[12px]">{r.seed}</td>
-                      <td className="py-1">{r.outcome ? <Pill tone={r.outcome.criticalLossS > 0 ? 'crit' : r.outcome.completed ? 'ok' : 'off'}>{r.outcome.completed ? 'completed' : 'ended'}</Pill> : <Pill tone="sim">running</Pill>}</td>
+                      <td className="py-1">
+                        {r.outcome ? (
+                          <Pill tone={r.outcome.criticalLossS > 0 ? 'crit' : r.outcome.completed ? 'ok' : 'off'}>{r.outcome.completed ? 'completed' : 'ended'}</Pill>
+                        ) : (
+                          <Pill tone="sim">running</Pill>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

@@ -143,7 +143,13 @@ export default function BedsPage() {
         <Kpi label="Reserved" value={total.reserved} tone="warn" />
         <Kpi label="Cleaning" value={total.cleaning} tone="off" />
         <Kpi label="Out of service" value={total.outOfService} tone="crit" />
-        <Kpi label="Occupancy" value={`${fmtNum(total.occupancyPct, 1)}%`} sub={`${total.occupied} of ${total.operational} operational`} tone={total.occupancyPct > 92 ? 'warn' : 'ok'} source="calculated" />
+        <Kpi
+          label="Occupancy"
+          value={`${fmtNum(total.occupancyPct, 1)}%`}
+          sub={`${total.occupied} of ${total.operational} operational`}
+          tone={total.occupancyPct > 92 ? 'warn' : 'ok'}
+          source="calculated"
+        />
         <Kpi label="Counts reconcile" value={total.reconciled ? 'Yes' : 'No'} sub="status sum = configured" tone={total.reconciled ? 'ok' : 'crit'} source="calculated" />
       </div>
 
@@ -193,6 +199,7 @@ export default function BedsPage() {
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Panel
           title={`${ward.name} · bed layout`}
+          storeKey="bed-layout"
           right={
             <span className="flex flex-wrap gap-2">
               {BED_STATUSES.map((s) => (
@@ -229,7 +236,15 @@ export default function BedsPage() {
           <Bars data={rows.map((w) => ({ name: w.id, occupancy: Math.round(w.counts.occupancyPct) }))} keys={[{ key: 'occupancy', label: 'Occupancy' }]} unit="%" height={260} />
         </Panel>
         <Panel title="Beds by department" right="available vs occupied">
-          <Bars data={byDept} keys={[{ key: 'occupied', label: 'Occupied', color: '#5b9dff' }, { key: 'available', label: 'Available', color: '#3fbf7f' }]} stacked height={260} />
+          <Bars
+            data={byDept}
+            keys={[
+              { key: 'occupied', label: 'Occupied', color: '#5b9dff' },
+              { key: 'available', label: 'Available', color: '#3fbf7f' },
+            ]}
+            stacked
+            height={260}
+          />
         </Panel>
         <Panel title="Occupancy trend, last 14 days" right={<SourceBadge source="simulated" />}>
           <div className="h-[220px]">
@@ -245,7 +260,13 @@ export default function BedsPage() {
           </div>
         </Panel>
         <Panel title="Admissions and discharges per day" right={<SourceBadge source="simulated" />}>
-          <Bars data={twin.beds.days.map((d) => ({ name: d.date.slice(5), admissions: d.admissions, discharges: d.discharges }))} keys={[{ key: 'admissions', label: 'Admissions', color: '#5b9dff' }, { key: 'discharges', label: 'Discharges', color: '#3fbf7f' }]} />
+          <Bars
+            data={twin.beds.days.map((d) => ({ name: d.date.slice(5), admissions: d.admissions, discharges: d.discharges }))}
+            keys={[
+              { key: 'admissions', label: 'Admissions', color: '#5b9dff' },
+              { key: 'discharges', label: 'Discharges', color: '#3fbf7f' },
+            ]}
+          />
         </Panel>
         <Panel title="Out-of-service reasons">
           {oos.length === 0 ? (

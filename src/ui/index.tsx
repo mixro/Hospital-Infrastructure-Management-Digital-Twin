@@ -1,13 +1,14 @@
 import { useLocation } from 'react-router-dom';
 import { ROUTE_ICON } from './icons';
 /** Shared visual building blocks. State is always shown with colour + icon + word. */
-import { AlertTriangle, CheckCircle2, CircleHelp, Info, Radio, WifiOff, XOctagon } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleHelp, Info, Radio, WifiOff, XOctagon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Component } from 'react';
+import { Component, useEffect, useId } from 'react';
 import { effectiveQuality, limitStatus } from '@/domain/status';
 import type { DataSource, Quality, Severity, Status } from '@/domain/types';
 import { fmtNum, fmtTime } from '@/lib/format';
 import { useTwin, useTwinStore } from '@/store/twinStore';
+import { registerSection, sectionsOn, useLayout } from '@/store/layoutStore';
 
 export type Tone = 'ok' | 'warn' | 'crit' | 'off' | 'sim';
 
@@ -77,6 +78,8 @@ export function Panel({
   className = '',
   pad = true,
   id,
+  collapsible = true,
+  storeKey,
 }: {
   title?: ReactNode;
   right?: ReactNode;
@@ -84,21 +87,85 @@ export function Panel({
   className?: string;
   pad?: boolean;
   id?: string;
+  /** Sections with a title can be collapsed; the choice is remembered per page. */
+  collapsible?: boolean;
+  /** Stable name for remembering the collapsed state when the title is not plain text. */
+  storeKey?: string;
 }) {
+  const page = useLocation().pathname;
+  const name = storeKey ?? id ?? (typeof title === 'string' ? title : undefined);
+  const key = collapsible && name ? `${page}::${name}` : null;
+  const collapsed = useLayout((s) => (key ? !!s.collapsed[key] : false));
+  const setCollapsed = useLayout((s) => s.setCollapsed);
+  const bodyId = useId();
+  useEffect(() => (key ? registerSection(page, key) : undefined), [page, key]);
   return (
     <section id={id} className={`min-w-0 rounded-md border border-line bg-panel ${className}`}>
       {(title || right) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <h2 className="text-[16px] text-ink">{title}</h2>
+        <header className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${collapsed ? '' : 'border-b border-line'}`}>
+          {key ? (
+            <button
+              className="-ml-1 flex min-h-7 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2"
+              aria-expanded={!collapsed}
+              aria-controls={bodyId}
+              onClick={() => setCollapsed(key, !collapsed)}
+              title={collapsed ? 'Expand section' : 'Collapse section'}
+            >
+              <ChevronDown size={16} className={`shrink-0 text-mute transition-transform ${collapsed ? '-rotate-90' : ''}`} aria-hidden />
+              <h2 className="text-[16px] text-ink">{title}</h2>
+            </button>
+          ) : (
+            <h2 className="text-[16px] text-ink">{title}</h2>
+          )}
           {right && <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-mute">{right}</div>}
         </header>
       )}
-      <div className={pad ? 'p-3' : ''}>{children}</div>
+      {!collapsed && (
+        <div id={bodyId} className={pad ? 'p-3' : ''}>
+          {children}
+        </div>
+      )}
     </section>
   );
 }
 
-export function Kpi({ label, value, sub, tone = 'off', source, icon, pulse }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; source?: DataSource; icon?: ReactNode; pulse?: boolean }) {
+/** Collapse or expand every section on the current page. */
+export function SectionControls() {
+  const page = useLocation().pathname;
+  const setMany = useLayout((s) => s.setMany);
+  return (
+    <div className="no-print flex overflow-hidden rounded-md border border-line text-[12.5px]" role="group" aria-label="Sections on this page">
+      <button className="flex min-h-8 items-center gap-1 bg-panel-2 px-2 text-mute hover:text-ink" onClick={() => setMany(sectionsOn(page), true)} title="Collapse every section on this page">
+        <ChevronsDownUp size={14} aria-hidden /> Collapse all
+      </button>
+      <button
+        className="flex min-h-8 items-center gap-1 border-l border-line bg-panel-2 px-2 text-mute hover:text-ink"
+        onClick={() => setMany(sectionsOn(page), false)}
+        title="Expand every section on this page"
+      >
+        <ChevronsUpDown size={14} aria-hidden /> Expand all
+      </button>
+    </div>
+  );
+}
+
+export function Kpi({
+  label,
+  value,
+  sub,
+  tone = 'off',
+  source,
+  icon,
+  pulse,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: ReactNode;
+  tone?: Tone;
+  source?: DataSource;
+  icon?: ReactNode;
+  pulse?: boolean;
+}) {
   // Re-keying on a primitive value replays a short entrance animation whenever the value changes.
   const k = typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
   return (
@@ -134,7 +201,10 @@ export function PageHeader({ title, sub, right }: { title: string; sub?: ReactNo
         </h1>
         {sub && <p className="mt-1 max-w-[80ch] text-[13.5px] text-mute">{sub}</p>}
       </div>
-      {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
+      <div className="flex flex-wrap items-center gap-2">
+        {right}
+        <SectionControls />
+      </div>
     </div>
   );
 }

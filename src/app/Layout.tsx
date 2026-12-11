@@ -11,6 +11,8 @@ import {
   Flame,
   Gauge,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Moon,
   Settings,
   ShieldAlert,
@@ -37,6 +39,7 @@ import type { FireModel } from '@/engine/subsystems/fire';
 import { FIRE_ZONES } from '@/seed/subsystemAssets';
 import { DrillBanner } from '@/features/fire/FirePage';
 import { SubsystemIcon } from '@/ui/icons';
+import { useLayout } from '@/store/layoutStore';
 import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
 
 export const NAV: { to: string; label: string; icon: ReactNode }[] = [
@@ -196,9 +199,7 @@ function UserMenu() {
       </button>
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-72 rounded-md border border-line bg-panel p-2 shadow-xl">
-          <p className="mb-2 rounded bg-warn/10 p-2 text-[12px] text-warn">
-            Demo roles only. This frontend-only build checks permissions in the browser, so it is not a security control.
-          </p>
+          <p className="mb-2 rounded bg-warn/10 p-2 text-[12px] text-warn">Demo roles only. This frontend-only build checks permissions in the browser, so it is not a security control.</p>
           {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
             <button
               key={r}
@@ -221,7 +222,10 @@ function Toast() {
   const toast = useTwinStore((s) => s.toast);
   if (!toast) return null;
   return (
-    <div role="alert" className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-[13.5px] shadow-xl ${toast.tone === 'error' ? 'border-crit bg-[#3a1717] text-white' : 'border-ok bg-[#143325] text-white'}`}>
+    <div
+      role="alert"
+      className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-[13.5px] shadow-xl ${toast.tone === 'error' ? 'border-crit bg-[#3a1717] text-white' : 'border-ok bg-[#143325] text-white'}`}
+    >
       {toast.text}
     </div>
   );
@@ -235,7 +239,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { twin } = useTwin();
   const tz = useTwinStore((s) => s.tz);
   const loc = useLocation();
-  const nav = (
+  const slim = useLayout((s) => s.sidebar);
+  const toggleSidebar = useLayout((s) => s.toggleSidebar);
+  const navList = (rail: boolean) => (
     <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
       {NAV.map((n) => (
         <NavLink
@@ -243,14 +249,25 @@ export default function Layout({ children }: { children: ReactNode }) {
           to={n.to}
           end={n.to === '/'}
           onClick={() => setDrawer(false)}
+          title={rail ? n.label : undefined}
           className={({ isActive }) =>
-            `flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] ${isActive ? 'bg-panel-2 text-ink shadow-[inset_3px_0_0_var(--acc)]' : 'text-mute hover:bg-panel-2 hover:text-ink'}`
+            `relative flex min-h-9 items-center gap-2.5 rounded-md text-[13.5px] ${rail ? 'justify-center px-0' : 'px-2.5'} ${isActive ? 'bg-panel-2 text-ink shadow-[inset_3px_0_0_var(--acc)]' : 'text-mute hover:bg-panel-2 hover:text-ink'}`
           }
         >
           {n.icon}
-          <span className="min-w-0 flex-1 truncate">{n.label}</span>
-          {counts[n.to] && (
-            <span className={`flex items-center gap-1 rounded-full px-1.5 font-mono text-[10.5px] font-bold ${counts[n.to].crit ? 'bg-crit/20 text-crit' : 'bg-warn/20 text-warn'}`} title={`${counts[n.to].n} active alarm(s)`}>
+          <span className={rail ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{n.label}</span>
+          {rail && counts[n.to] && (
+            <span
+              className={`absolute right-1 top-1 h-2 w-2 rounded-full ${counts[n.to].crit ? 'bg-crit' : 'bg-warn'}`}
+              title={`${counts[n.to].n} active alarm(s)`}
+              aria-label={`${counts[n.to].n} active alarm(s)`}
+            />
+          )}
+          {!rail && counts[n.to] && (
+            <span
+              className={`flex items-center gap-1 rounded-full px-1.5 font-mono text-[10.5px] font-bold ${counts[n.to].crit ? 'bg-crit/20 text-crit' : 'bg-warn/20 text-warn'}`}
+              title={`${counts[n.to].n} active alarm(s)`}
+            >
               {counts[n.to].crit && <span className="live-dot h-1.5! w-1.5!" aria-hidden />}
               {counts[n.to].n}
             </span>
@@ -261,9 +278,25 @@ export default function Layout({ children }: { children: ReactNode }) {
   );
   return (
     <div data-theme={theme} className="flex min-h-full bg-bg text-ink">
-      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 overflow-y-auto border-r border-line bg-panel lg:block">
-        <Brand />
-        {nav}
+      <aside className={`no-print sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-line bg-panel lg:flex ${slim ? 'w-14' : 'w-60'}`}>
+        {slim ? (
+          <Link to="/" className="flex h-[61px] items-center justify-center border-b border-line text-acc" title={`${HOSPITAL.shortName} twin`}>
+            <ClipboardList size={20} aria-hidden />
+            <span className="sr-only">{HOSPITAL.shortName} twin, overview</span>
+          </Link>
+        ) : (
+          <Brand />
+        )}
+        {navList(slim)}
+        <button
+          className="mx-2 mb-2 mt-auto flex min-h-9 items-center justify-center gap-2 rounded-md border border-line text-[12.5px] text-mute hover:text-ink"
+          onClick={toggleSidebar}
+          aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={slim ? 'Expand sidebar' : 'Collapse sidebar to icons for more room'}
+        >
+          {slim ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
+          {!slim && 'Collapse sidebar'}
+        </button>
       </aside>
       {drawer && (
         <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
@@ -274,7 +307,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                 <X size={18} />
               </button>
             </div>
-            {nav}
+            {navList(false)}
           </div>
           <button aria-label="Close menu" className="flex-1 bg-black/50" onClick={() => setDrawer(false)} />
         </div>
@@ -285,6 +318,14 @@ export default function Layout({ children }: { children: ReactNode }) {
         <header className="no-print flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
           <button className="flex h-10 w-10 items-center justify-center rounded-md border border-line lg:hidden" aria-label="Open menu" onClick={() => setDrawer(true)}>
             <Menu size={18} />
+          </button>
+          <button
+            className="hidden h-10 w-10 items-center justify-center rounded-md border border-line text-mute hover:text-ink lg:flex"
+            aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={slim ? 'Expand sidebar' : 'Collapse sidebar for more room'}
+            onClick={toggleSidebar}
+          >
+            {slim ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
           <label className="flex items-center gap-2 text-[13px]">
             <Building2 size={16} className="text-mute" aria-hidden />
@@ -303,7 +344,11 @@ export default function Layout({ children }: { children: ReactNode }) {
           <span className="ml-auto hidden font-mono text-[12.5px] text-mute md:inline" title="Simulated clock, shown in your time zone">
             {fmtTime(twin.iso(), tz)} {tz}
           </span>
-          <button className="flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc" aria-label="Toggle light or dark theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+          <button
+            className="flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc"
+            aria-label="Toggle light or dark theme"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
             {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
           </button>
           <Notifications />

@@ -1,9 +1,10 @@
-import { Building2, DoorOpen, Layers, LocateFixed, Orbit, RotateCcw, ScanEye, Search, Tag } from 'lucide-react';
+import { Building2, DoorOpen, Maximize2, Minimize2, Layers, LocateFixed, Orbit, RotateCcw, ScanEye, Search, Tag } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { WARDS, deptById, floorById } from '@/seed/hospital';
 import { assetById } from '@/seed/assets';
 import { useTwin } from '@/store/twinStore';
+import { useLayout } from '@/store/layoutStore';
 import { Btn, Empty, ErrorBoundary, PageHeader, Panel, Pill, SimBadge, statusTone } from '@/ui';
 import AssetDetail from '../assets/AssetDetail';
 import { SUBSYSTEM_ROUTE } from '../alarms/AlarmsPage';
@@ -118,6 +119,8 @@ export default function Model3DPage() {
     building.current?.flyTo({ asset: id });
   };
   const inside = mode === 'interior';
+  const wide = useLayout((s) => !!s.wide['/3d']);
+  const setWide = useLayout((s) => s.setWide);
 
   return (
     <div className="space-y-3">
@@ -126,7 +129,7 @@ export default function Model3DPage() {
         sub="Schematic, not architectural. Go Inside for cut-away floor plans with rooms, beds and every modelled component where it is installed; everything is keyed to the same IDs as alarms, diagrams and the asset register. Colours follow live simulated status; every state is also written in text."
         right={<SimBadge />}
       />
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className={`grid items-start gap-3 ${wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_380px]'}`}>
         <Panel
           title="Building"
           pad={false}
@@ -167,13 +170,16 @@ export default function Model3DPage() {
               <Btn small onClick={() => setAutoRotate((x) => !x)} pressed={autoRotate}>
                 <Orbit size={14} aria-hidden /> Orbit
               </Btn>
+              <Btn small onClick={() => setWide('/3d', !wide)} pressed={wide}>
+                {wide ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />} {wide ? 'Normal view' : 'Wide view'}
+              </Btn>
               <Btn small onClick={() => building.current?.reset()}>
                 <RotateCcw size={14} aria-hidden /> Reset view
               </Btn>
             </div>
           }
         >
-          <div className="relative h-[600px] bg-[#0b1220]">
+          <div className={`relative bg-[#0b1220] ${wide ? 'h-[calc(100vh-11rem)] min-h-[600px]' : 'h-[600px]'}`}>
             {gl ? (
               <ErrorBoundary>
                 <Building
@@ -289,9 +295,9 @@ export default function Model3DPage() {
             )}
           </div>
         </Panel>
-        <div className="space-y-3">
+        <div className={wide ? 'grid items-start gap-3 lg:grid-cols-3' : 'space-y-3'}>
           <EquipmentFinder twin={twin} selected={sel?.kind === 'asset' ? sel.id : null} onLocate={locate} />
-          <Panel title={sel?.kind === 'asset' ? 'Selected equipment' : 'Selected department'}>
+          <Panel storeKey="selection" title={sel?.kind === 'asset' ? 'Selected equipment' : 'Selected department'}>
             {!sel ? (
               <Empty>Click a department block or an equipment marker. Selection is kept in the page address, so links from alarms land here.</Empty>
             ) : sel.kind === 'asset' ? (
