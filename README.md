@@ -108,6 +108,9 @@ src/
 
 ## Visual design and live activity
 
+- **Command view (Overview):** a site health index gauge, a live power-and-utilities topology with
+  animated energy flows (grid, transformer, main board, generators, ATS, essential bus, UPS, critical
+  care and each service) and live telemetry traces. Dead feeders turn grey and dashed during a run.
 - **3D model:** exterior view of the building at dusk (curtain wall, slab bands, rooftop plant with
   chiller fans that turn while chillers run, helipad, signage, entrances, roads, trees, a patrolling
   ambulance). Window lighting follows the twin: lit on grid, dimmer on generator or UPS, dark with no

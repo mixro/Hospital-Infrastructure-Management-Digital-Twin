@@ -1,3 +1,4 @@
+import CommandView from './CommandView';
 import { Ban, BedDouble, BedSingle, BellRing, CalendarClock, Percent, Sparkles, UserRound } from 'lucide-react';
 import { useMemo } from 'react';
 import { SubsystemIcon } from '@/ui/icons';
@@ -60,6 +61,8 @@ export default function OverviewPage() {
           <span className="text-sim underline">{source.clock.playing ? 'Open Simulation Center' : 'Paused, open Simulation Center'}</span>
         </Link>
       )}
+
+      <CommandView />
 
       <section aria-label="Hospital operational KPIs" className="grid grid-cols-[repeat(auto-fit,minmax(155px,1fr))] gap-2">
         <Kpi icon={<BedDouble size={14} aria-hidden />} label="Configured beds" value={total.configured} sub={`${WARDS.length} wards · ${DEPARTMENTS.length} departments`} source="simulated" />
