@@ -164,3 +164,157 @@ h4 {
     color: #000;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Live activity animations. All are disabled for users who prefer reduced motion.
+   --------------------------------------------------------------------------- */
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes ping {
+  75%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+.val-in {
+  animation: valIn 0.45s ease-out;
+}
+@keyframes valIn {
+  from {
+    opacity: 0.35;
+    transform: translateY(3px);
+  }
+}
+.slide-in {
+  animation: slideIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.toast-in {
+  animation: toastIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+.row-in {
+  animation: rowIn 1.6s ease-out;
+}
+@keyframes rowIn {
+  from {
+    background: color-mix(in srgb, var(--acc) 22%, transparent);
+  }
+}
+.shake {
+  animation: shake 0.6s ease-in-out 2;
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-14deg);
+  }
+  40% {
+    transform: rotate(12deg);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(5deg);
+  }
+}
+.crit-glow {
+  animation: critGlow 1.8s ease-in-out infinite;
+}
+@keyframes critGlow {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--crit) 35%, transparent);
+  }
+}
+.spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 1.2s linear infinite;
+}
+.spin-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 3s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.blink {
+  animation: blink 1s steps(2, start) infinite;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+.wave {
+  animation: wave 2.4s ease-in-out infinite;
+}
+@keyframes wave {
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+.glide {
+  transition: transform 0.25s linear;
+}
+.progress-stripes {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.18) 0 6px, transparent 6px 12px);
+  background-size: 17px 17px;
+  animation: stripes 0.8s linear infinite;
+}
+@keyframes stripes {
+  to {
+    background-position: 17px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after,
+  .val-in,
+  .slide-in,
+  .toast-in,
+  .row-in,
+  .shake,
+  .crit-glow,
+  .spin,
+  .spin-slow,
+  .blink,
+  .wave,
+  .progress-stripes {
+    animation: none !important;
+  }
+  .glide {
+    transition: none;
+  }
+}

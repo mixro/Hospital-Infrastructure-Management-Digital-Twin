@@ -5,6 +5,7 @@ import type { Alarm, Severity, Subsystem } from '@/domain/types';
 import { downloadText, fmtTime, toCsv } from '@/lib/format';
 import { deptById, locationName } from '@/seed/hospital';
 import { useTwin, useTwinStore, useUser } from '@/store/twinStore';
+import { SubsystemIcon } from '@/ui/icons';
 import { Btn, Empty, inputCls, PageHeader, Panel, Pill, SimBadge, sevTone, SourceBadge } from '@/ui';
 import EventList from './EventList';
 
@@ -31,9 +32,12 @@ function AlarmRow({ a }: { a: Alarm }) {
     <>
       <tr className={`border-b border-line align-top ${a.severity === 'critical' && a.state === 'active' ? 'bg-crit/8' : ''}`}>
         <td className="py-2 pr-2">
-          <Pill tone={sevTone[a.severity]}>{a.severity}</Pill>
+          <Pill tone={sevTone[a.severity]} live={a.severity === 'critical' && a.state === 'active'}>{a.severity}</Pill>
         </td>
         <td className="py-2 pr-2">
+          <div className="flex items-start gap-2">
+          <SubsystemIcon subsystem={a.subsystem} size={14} />
+          <div className="min-w-0">
           <div className="font-medium">{a.title}</div>
           <div className="text-[12px] text-mute">
             <Link to={`${SUBSYSTEM_ROUTE[a.subsystem]}?asset=${a.assetId}`} className="font-mono text-acc">
@@ -44,6 +48,8 @@ function AlarmRow({ a }: { a: Alarm }) {
           {a.affectedDepartmentIds.length > 0 && (
             <div className="text-[12px] text-mute">Affects: {a.affectedDepartmentIds.map((d) => deptById.get(d)?.name ?? d).join(', ')}</div>
           )}
+          </div>
+          </div>
         </td>
         <td className="py-2 pr-2">
           <Pill tone={tone} icon={false}>

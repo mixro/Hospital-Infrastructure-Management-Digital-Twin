@@ -22,7 +22,7 @@ import {
   Zap,
   FlaskConical,
 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ROLE_LABEL } from '@/domain/permissions';
 import { worst } from '@/domain/status';
@@ -36,6 +36,8 @@ import { getModel } from '@/engine/subsystems';
 import type { FireModel } from '@/engine/subsystems/fire';
 import { FIRE_ZONES } from '@/seed/subsystemAssets';
 import { DrillBanner } from '@/features/fire/FirePage';
+import { SubsystemIcon } from '@/ui/icons';
+import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
 
 export const NAV: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/', label: 'Overview', icon: <Gauge size={17} /> },
@@ -130,6 +132,13 @@ function Notifications() {
       .sort((a, b) => (a.severity === b.severity ? b.firstT - a.firstT : a.severity === 'critical' ? -1 : b.severity === 'critical' ? 1 : a.severity === 'warning' ? -1 : 1));
   }, [twin, v]);
   const crit = act.filter((a) => a.severity === 'critical').length;
+  // Shake the bell when the number of critical alarms goes up.
+  const prevCrit = useRef(crit);
+  const [shakeKey, setShakeKey] = useState(0);
+  useEffect(() => {
+    if (crit > prevCrit.current) setShakeKey((k) => k + 1);
+    prevCrit.current = crit;
+  }, [crit]);
   return (
     <div className="relative">
       <button
@@ -138,7 +147,7 @@ function Notifications() {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        <Bell size={18} />
+        <Bell size={18} key={shakeKey} className={shakeKey ? 'shake' : ''} />
         {act.length > 0 && (
           <span className={`absolute -right-1.5 -top-1.5 min-w-5 rounded-full px-1 text-center font-mono text-[11px] font-bold text-white ${crit ? 'bg-crit' : 'bg-warn'}`}>{act.length}</span>
         )}
@@ -155,7 +164,8 @@ function Notifications() {
             {act.length === 0 && <li className="p-3 text-[13px] text-mute">No active alarms.</li>}
             {act.slice(0, 12).map((a) => (
               <li key={a.id} className="flex gap-2 border-b border-line px-3 py-2 text-[13px] last:border-0">
-                <span className={toneText[sevTone[a.severity]]}>
+                <SubsystemIcon subsystem={a.subsystem} size={14} />
+                <span className={`pt-0.5 ${toneText[sevTone[a.severity]]}`}>
                   <ToneIcon tone={sevTone[a.severity]} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -219,6 +229,7 @@ function Toast() {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
+  const counts = useAlarmCounts();
   const theme = useTwinStore((s) => s.theme);
   const setTheme = useTwinStore((s) => s.setTheme);
   const { twin } = useTwin();
@@ -237,7 +248,13 @@ export default function Layout({ children }: { children: ReactNode }) {
           }
         >
           {n.icon}
-          {n.label}
+          <span className="min-w-0 flex-1 truncate">{n.label}</span>
+          {counts[n.to] && (
+            <span className={`flex items-center gap-1 rounded-full px-1.5 font-mono text-[10.5px] font-bold ${counts[n.to].crit ? 'bg-crit/20 text-crit' : 'bg-warn/20 text-warn'}`} title={`${counts[n.to].n} active alarm(s)`}>
+              {counts[n.to].crit && <span className="live-dot h-1.5! w-1.5!" aria-hidden />}
+              {counts[n.to].n}
+            </span>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -282,6 +299,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </label>
           <Pill tone="sim">Demo data</Pill>
           <SystemStatus />
+          <LiveTicker />
           <span className="ml-auto hidden font-mono text-[12.5px] text-mute md:inline" title="Simulated clock, shown in your time zone">
             {fmtTime(twin.iso(), tz)} {tz}
           </span>
@@ -299,6 +317,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </footer>
       </div>
       <Toast />
+      <AlarmToasts />
     </div>
   );
 }

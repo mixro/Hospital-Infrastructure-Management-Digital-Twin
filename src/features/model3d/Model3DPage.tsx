@@ -1,4 +1,4 @@
-import { Layers, RotateCcw, Tag } from 'lucide-react';
+import { Building2, Layers, Orbit, RotateCcw, ScanEye, Tag } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { WARDS, deptById, floorById } from '@/seed/hospital';
@@ -7,9 +7,17 @@ import { useTwin } from '@/store/twinStore';
 import { Btn, Empty, ErrorBoundary, PageHeader, Panel, Pill, SimBadge, statusTone } from '@/ui';
 import AssetDetail from '../assets/AssetDetail';
 import { SUBSYSTEM_ROUTE } from '../alarms/AlarmsPage';
-import Building, { webglAvailable, type BuildingHandle, type Selection } from './Building';
+import Building, { webglAvailable, type BuildingHandle, type Selection, type ViewMode } from './Building';
 import { DEPARTMENTS, FLOORS, LEGEND, OVERLAYS, SUBSYSTEM_MARKERS, departmentStates, deptOccupancy, overlayColor, type Overlay } from './layout3d';
 
+const EXTERIOR_LEGEND = [
+  { color: '#ffe6bd', label: 'Lit: normal supply' },
+  { color: '#ffd9a1', label: 'On generator' },
+  { color: '#f2c77d', label: 'UPS / partial (dim)' },
+  { color: '#10151c', label: 'Dark: no supply' },
+  { color: '#e5484d', label: 'Critical alarm (pulsing)' },
+  { color: '#e0a526', label: 'Warning' },
+];
 const ALL_FLOORS = Object.fromEntries(FLOORS.map((f) => [f.id, true]));
 const MARKER_DEFAULTS: Record<string, boolean> = {
   electrical: true,
@@ -41,7 +49,9 @@ export default function Model3DPage() {
   const { twin, v } = useTwin();
   const [sel, setSel] = useSelection();
   const [overlay, setOverlay] = useState<Overlay>('status');
-  const [exploded, setExploded] = useState(true);
+  const [mode, setMode] = useState<ViewMode>(() => (sel?.kind === 'asset' ? 'xray' : 'exterior'));
+  const [exploded, setExploded] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(false);
   const [labels, setLabels] = useState(true);
   const [visible, setVisible] = useState<Record<string, boolean>>(ALL_FLOORS);
   const [markers, setMarkers] = useState<Record<string, boolean>>(MARKER_DEFAULTS);
@@ -70,21 +80,45 @@ export default function Model3DPage() {
           pad={false}
           right={
             <div className="flex flex-wrap items-center gap-1.5">
-              <label className="flex items-center gap-1 text-[12.5px] text-mute">
-                Colour by
-                <select className="min-h-8 rounded-md border border-line bg-panel-2 px-1.5 text-[12.5px] text-ink" value={overlay} onChange={(e) => setOverlay(e.target.value as Overlay)}>
-                  {OVERLAYS.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="flex overflow-hidden rounded-md border border-line-2" role="group" aria-label="View">
+                {(
+                  [
+                    ['exterior', 'Exterior', <Building2 key="e" size={14} aria-hidden />],
+                    ['xray', 'X-ray', <ScanEye key="x" size={14} aria-hidden />],
+                  ] as const
+                ).map(([id, label, icon]) => (
+                  <button
+                    key={id}
+                    aria-pressed={mode === id}
+                    onClick={() => setMode(id)}
+                    className={`flex min-h-8 items-center gap-1 px-2.5 text-[12.5px] ${mode === id ? 'bg-acc text-white' : 'bg-panel-2 text-mute hover:text-ink'}`}
+                  >
+                    {icon} {label}
+                  </button>
+                ))}
+              </div>
+              {mode === 'xray' && (
+                <label className="flex items-center gap-1 text-[12.5px] text-mute">
+                  Colour by
+                  <select className="min-h-8 rounded-md border border-line bg-panel-2 px-1.5 text-[12.5px] text-ink" value={overlay} onChange={(e) => setOverlay(e.target.value as Overlay)}>
+                    {OVERLAYS.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <Btn small onClick={() => setExploded((x) => !x)} pressed={exploded}>
                 <Layers size={14} aria-hidden /> Exploded
               </Btn>
-              <Btn small onClick={() => setLabels((x) => !x)} pressed={labels}>
-                <Tag size={14} aria-hidden /> Labels
+              {mode === 'xray' && (
+                <Btn small onClick={() => setLabels((x) => !x)} pressed={labels}>
+                  <Tag size={14} aria-hidden /> Labels
+                </Btn>
+              )}
+              <Btn small onClick={() => setAutoRotate((x) => !x)} pressed={autoRotate}>
+                <Orbit size={14} aria-hidden /> Orbit
               </Btn>
               <Btn small onClick={() => building.current?.reset()}>
                 <RotateCcw size={14} aria-hidden /> Reset view
@@ -92,13 +126,15 @@ export default function Model3DPage() {
             </div>
           }
         >
-          <div className="relative h-[560px] bg-[#0d1117]">
+          <div className="relative h-[600px] bg-[#0b1220]">
             {gl ? (
               <ErrorBoundary>
                 <Building
                   ref={building}
                   twin={twin}
                   v={v}
+                  mode={mode}
+                  autoRotate={autoRotate}
                   overlay={overlay}
                   exploded={exploded}
                   visible={visible}
@@ -116,10 +152,12 @@ export default function Model3DPage() {
               </div>
             )}
             <div className="pointer-events-none absolute left-2 top-2 rounded bg-black/60 px-2 py-1 text-[11.5px] text-white">
-              Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker
+              {mode === 'exterior'
+                ? 'Window lighting follows live power and alarms · click the building for a department'
+                : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
             </div>
             <div className="absolute bottom-2 left-2 flex flex-wrap gap-x-3 gap-y-1 rounded bg-black/65 px-2 py-1 text-[11.5px] text-white">
-              {LEGEND[overlay].map((l) => (
+              {(mode === 'exterior' ? EXTERIOR_LEGEND : LEGEND[overlay]).map((l) => (
                 <span key={l.label} className="flex items-center gap-1">
                   <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: l.color }} />
                   {l.label}
@@ -153,17 +191,23 @@ export default function Model3DPage() {
                 ))}
               </select>
             </label>
-            <fieldset className="flex flex-wrap items-center gap-2">
-              <legend className="sr-only">Equipment markers</legend>
-              <span className="text-mute">Equipment</span>
-              {[...SUBSYSTEM_MARKERS, { id: 'lifts', label: 'Lifts', color: '#e2e8f0' }].map((m) => (
-                <label key={m.id} className="flex items-center gap-1">
-                  <input type="checkbox" checked={!!markers[m.id]} onChange={(e) => setMarkers({ ...markers, [m.id]: e.target.checked })} />
-                  <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m.color }} aria-hidden />
-                  {m.label}
-                </label>
-              ))}
-            </fieldset>
+            {mode === 'exterior' ? (
+              <button className="text-acc underline-offset-2 hover:underline" onClick={() => setMode('xray')}>
+                Switch to X-ray to see equipment and lift cars
+              </button>
+            ) : (
+              <fieldset className="flex flex-wrap items-center gap-2">
+                <legend className="sr-only">Equipment markers</legend>
+                <span className="text-mute">Equipment</span>
+                {[...SUBSYSTEM_MARKERS, { id: 'lifts', label: 'Lifts', color: '#e2e8f0' }].map((m) => (
+                  <label key={m.id} className="flex items-center gap-1">
+                    <input type="checkbox" checked={!!markers[m.id]} onChange={(e) => setMarkers({ ...markers, [m.id]: e.target.checked })} />
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m.color }} aria-hidden />
+                    {m.label}
+                  </label>
+                ))}
+              </fieldset>
+            )}
           </div>
         </Panel>
         <div className="space-y-3">

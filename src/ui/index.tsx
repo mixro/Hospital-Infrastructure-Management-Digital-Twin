@@ -1,3 +1,5 @@
+import { useLocation } from 'react-router-dom';
+import { ROUTE_ICON } from './icons';
 /** Shared visual building blocks. State is always shown with colour + icon + word. */
 import { AlertTriangle, CheckCircle2, CircleHelp, Info, Radio, WifiOff, XOctagon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -32,10 +34,10 @@ export function ToneIcon({ tone, size = 14 }: { tone: Tone; size?: number }) {
   return <CircleHelp {...p} />;
 }
 
-export function Pill({ tone, children, icon = true }: { tone: Tone; children: ReactNode; icon?: boolean }) {
+export function Pill({ tone, children, icon = true, live }: { tone: Tone; children: ReactNode; icon?: boolean; live?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[11.5px] font-semibold uppercase ${toneBg[tone]}`}>
-      {icon && <ToneIcon tone={tone} size={12} />}
+      {live ? <span className="live-dot mx-0.5 h-1.5! w-1.5!" aria-hidden /> : icon && <ToneIcon tone={tone} size={12} />}
       {children}
     </span>
   );
@@ -96,24 +98,40 @@ export function Panel({
   );
 }
 
-export function Kpi({ label, value, sub, tone = 'off', source }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; source?: DataSource }) {
+export function Kpi({ label, value, sub, tone = 'off', source, icon, pulse }: { label: string; value: ReactNode; sub?: ReactNode; tone?: Tone; source?: DataSource; icon?: ReactNode; pulse?: boolean }) {
+  // Re-keying on a primitive value replays a short entrance animation whenever the value changes.
+  const k = typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
   return (
-    <div className={`min-w-0 rounded-md border border-line border-l-4 bg-panel px-3 py-2 ${toneBorder[tone]}`}>
+    <div className={`min-w-0 rounded-md border border-line border-l-4 bg-panel px-3 py-2 transition-colors ${toneBorder[tone]} ${pulse ? 'crit-glow' : ''}`}>
       <div className="flex items-center justify-between gap-2 text-[12.5px] text-mute">
-        <span className="truncate">{label}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          {icon && <span className={`shrink-0 ${toneText[tone]}`}>{icon}</span>}
+          <span className="truncate">{label}</span>
+        </span>
         {source && <SourceBadge source={source} />}
       </div>
-      <div className="font-display text-[22px] font-semibold leading-tight text-ink tnum">{value}</div>
+      <div key={k} className="val-in font-display text-[22px] font-semibold leading-tight text-ink tnum">
+        {value}
+      </div>
       {sub && <div className="truncate text-[12.5px] text-mute">{sub}</div>}
     </div>
   );
 }
 
 export function PageHeader({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
+  const path = useLocation().pathname;
+  const I = ROUTE_ICON[path];
   return (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-[28px] text-ink">{title}</h1>
+        <h1 className="flex items-center gap-2.5 text-[28px] text-ink">
+          {I && (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-acc/40 bg-acc/12 text-acc">
+              <I size={19} aria-hidden />
+            </span>
+          )}
+          {title}
+        </h1>
         {sub && <p className="mt-1 max-w-[80ch] text-[13.5px] text-mute">{sub}</p>}
       </div>
       {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}

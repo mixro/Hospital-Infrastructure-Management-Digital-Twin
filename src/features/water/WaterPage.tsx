@@ -17,6 +17,7 @@ function Tank({ x, y, id, pct, cap, sel, onClick }: { x: number; y: number; id: 
     <g className={`eq ${sel ? 'sel' : ''}`} role="button" tabIndex={0} aria-label={`${id} ${Math.round(pct)}%`} onClick={onClick} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onClick()}>
       <rect className="ring" x={x} y={y} width={130} height={h} rx={6} fill="var(--panel-2)" stroke={sel ? undefined : toneHex[tankTone(pct)]} strokeWidth={2.5} />
       <rect x={x + 2} y={y + h - 2 - fill} width={126} height={fill} rx={4} fill="#3b82f6" opacity={0.45} />
+      {fill > 6 && <path className="wave" d={`M${x + 4} ${y + h - 2 - fill + 3} q 15 -5 30 0 t 30 0 t 30 0 t 30 0`} fill="none" stroke="#93c5fd" strokeWidth={1.5} opacity={0.8} />}
       <text x={x + 8} y={y - 8} className="lbl">{id}</text>
       <text x={x + 65} y={y + h / 2} textAnchor="middle" className="lbl">{fmtNum(pct)}%</text>
       <text x={x + 65} y={y + h / 2 + 16} textAnchor="middle" className="val">{fmtNum((pct / 100) * cap)} / {cap} m³</text>
@@ -55,13 +56,13 @@ export default function WaterPage() {
             <Pipe d="M150 110 H190" on={s.mainsAvail} flow={s.mainsAvail} />
             <Tank x={190} y={40} id="TK-1" pct={tk1.levelPct} cap={WATER.tanks[0].capacityM3} sel={sel === 'TK-1'} onClick={() => setSel('TK-1')} />
             <Pipe d="M320 150 H360 M360 150 V320 H400 M360 150 V230 H400" on={tk1.levelPct > 5} flow={tp1.running || tp2.running} />
-            <SBox x={400} y={205} w={120} h={50} label="TP-1" lines={[tp1.running ? 'running' : 'stopped']} tone={tp1.running ? 'ok' : bp.running ? 'off' : 'warn'} selected={sel === 'TP-1'} onClick={() => setSel('TP-1')} />
-            <SBox x={400} y={295} w={120} h={50} label="TP-2" lines={[tp2.running ? 'running' : 'standby']} tone={tp2.running ? 'ok' : 'off'} selected={sel === 'TP-2'} onClick={() => setSel('TP-2')} />
+            <SBox x={400} y={205} w={120} h={50} label="TP-1" lines={[tp1.running ? 'running' : 'stopped']} tone={tp1.running ? 'ok' : bp.running ? 'off' : 'warn'} selected={sel === 'TP-1'} onClick={() => setSel('TP-1')} rotor="pump" running={tp1.running} />
+            <SBox x={400} y={295} w={120} h={50} label="TP-2" lines={[tp2.running ? 'running' : 'standby']} tone={tp2.running ? 'ok' : 'off'} selected={sel === 'TP-2'} onClick={() => setSel('TP-2')} rotor="pump" running={tp2.running} />
             <SBox x={400} y={385} w={120} h={50} label="UV-1" lines={[bp.running ? 'running' : 'no supply']} tone={bp.running ? 'ok' : 'warn'} selected={sel === 'UV-1'} onClick={() => setSel('UV-1')} />
             <Pipe d="M520 230 H560 V120 H580" on={tp1.running || tp2.running} flow={tp1.running || tp2.running} />
             <Tank x={580} y={40} id="TK-2" pct={tk2.levelPct} cap={WATER.tanks[1].capacityM3} sel={sel === 'TK-2'} onClick={() => setSel('TK-2')} />
             <Pipe d="M645 190 V240" on={tk2.levelPct > 1} flow={tk2.levelPct > 1} />
-            <SBox x={590} y={240} w={110} h={50} label="BP-1" lines={[bp.running ? 'running' : 'no supply']} tone={bp.running ? 'ok' : 'warn'} selected={sel === 'BP-1'} onClick={() => setSel('BP-1')} />
+            <SBox x={590} y={240} w={110} h={50} label="BP-1" lines={[bp.running ? 'running' : 'no supply']} tone={bp.running ? 'ok' : 'warn'} selected={sel === 'BP-1'} onClick={() => setSel('BP-1')} rotor="pump" running={bp.running} />
             <Pipe d="M700 265 H740 V40 M740 450 V265" on={tk2.levelPct > 1} flow={bp.running} />
             {WATER.zones.map((wz, i) => {
               const z = s.zones.find((x) => x.id === wz.id)!;

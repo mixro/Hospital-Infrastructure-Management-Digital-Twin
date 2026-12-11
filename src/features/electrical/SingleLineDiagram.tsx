@@ -248,6 +248,13 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
                 return (
                   <g key={n.id}>
                     <g {...eqProps(n.id, n.name)}>
+                      {n.kind === 'generator' &&
+                        (() => {
+                          const g = twin.elec.s.gens.find((x) => x.id === n.id);
+                          const st = g?.st ?? 'STANDBY';
+                          if (st === 'STANDBY' || st === 'FAULT' || st === 'UNAVAILABLE') return null;
+                          return <circle cx={L.x} cy={L.y} r={25} fill="none" stroke={st === 'CRANKING' ? 'var(--warn)' : 'var(--ok)'} strokeWidth={2} strokeDasharray="6 5" className={st === 'CRANKING' ? 'spin' : 'spin-slow'} />;
+                        })()}
                       <circle className="ring" cx={L.x} cy={L.y} r={20} fill="var(--panel-2)" strokeWidth={2.5} style={ringStyle(n)} />
                       {n.kind === 'grid' ? (
                         <path d={`M${L.x - 10} ${L.y} q5 -9 10 0 t10 0`} stroke="var(--ink)" strokeWidth={2} fill="none" />

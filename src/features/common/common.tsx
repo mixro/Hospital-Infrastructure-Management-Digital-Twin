@@ -28,7 +28,9 @@ export function SubsystemAlarms({ subsystem, max = 12 }: { subsystem: Subsystem;
     <ul className="space-y-1 text-[13px]">
       {list.map((a) => (
         <li key={a.id} className="flex flex-wrap items-center gap-2 border-b border-line py-1 last:border-0">
-          <Pill tone={a.state === 'cleared' ? 'off' : sevTone[a.severity]}>{a.state === 'cleared' ? 'cleared' : a.severity}</Pill>
+          <Pill tone={a.state === 'cleared' ? 'off' : sevTone[a.severity]} live={a.state === 'active' && a.severity === 'critical'}>
+            {a.state === 'cleared' ? 'cleared' : a.severity}
+          </Pill>
           <span className="min-w-0 flex-1">
             <b className="font-mono text-[12px]">{a.assetId}</b> {a.title}
           </span>
@@ -51,6 +53,8 @@ export function SBox({
   selected,
   onClick,
   children,
+  rotor,
+  running,
 }: {
   x: number;
   y: number;
@@ -62,6 +66,9 @@ export function SBox({
   selected?: boolean;
   onClick?: () => void;
   children?: ReactNode;
+  /** Draws a fan or pump glyph in the corner that turns while the equipment runs. */
+  rotor?: 'fan' | 'pump';
+  running?: boolean;
 }) {
   return (
     <g
@@ -86,7 +93,24 @@ export function SBox({
           {l}
         </text>
       ))}
+      {rotor && <Rotor x={x + w - 15} y={y + 15} kind={rotor} running={!!running} tone={tone} />}
       {children}
+    </g>
+  );
+}
+
+/** Small rotating fan or pump impeller glyph for schematics. */
+export function Rotor({ x, y, kind, running, tone }: { x: number; y: number; kind: 'fan' | 'pump'; running: boolean; tone: Tone }) {
+  const col = running ? toneHex[tone === 'off' ? 'ok' : tone] : 'var(--faint)';
+  return (
+    <g aria-hidden>
+      <circle cx={x} cy={y} r={9} fill="none" stroke={col} strokeWidth={1.4} />
+      <g className={running ? (kind === 'fan' ? 'spin' : 'spin-slow') : ''}>
+        {kind === 'fan'
+          ? [0, 120, 240].map((a) => <path key={a} d={`M${x} ${y} q 6 -2 6.5 -6.5 q -4 -0.5 -6.5 6.5`} fill={col} transform={`rotate(${a} ${x} ${y})`} />)
+          : [0, 60, 120, 180, 240, 300].map((a) => <path key={a} d={`M${x} ${y} L${x + 6.5} ${y - 2.5}`} stroke={col} strokeWidth={1.6} transform={`rotate(${a} ${x} ${y})`} />)}
+        <circle cx={x} cy={y} r={1.8} fill={col} />
+      </g>
     </g>
   );
 }

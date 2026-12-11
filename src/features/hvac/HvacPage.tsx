@@ -35,10 +35,10 @@ export default function HvacPage() {
           <Schematic w={1000} h={470} label="HVAC schematic">
             {CHILLERS.map((c, i) => {
               const st = s.chillers.find((x) => x.id === c.id)!;
-              return <SBox key={c.id} x={30} y={40 + i * 110} w={170} h={80} label={c.id} lines={[st.fault ?? (st.running ? 'running' : 'stopped'), `${fmtNum(st.loadPct)}% · CHW ${fmtNum(st.chwSupplyC, 1)} °C`]} tone={st.fault ? 'crit' : st.running ? 'ok' : 'off'} selected={sel === c.id} onClick={() => setSel(c.id)} />;
+              return <SBox key={c.id} x={30} y={40 + i * 110} w={170} h={80} label={c.id} lines={[st.fault ?? (st.running ? 'running' : 'stopped'), `${fmtNum(st.loadPct)}% · CHW ${fmtNum(st.chwSupplyC, 1)} °C`]} tone={st.fault ? 'crit' : st.running ? 'ok' : 'off'} selected={sel === c.id} onClick={() => setSel(c.id)} rotor="fan" running={st.running} />;
             })}
             {s.pumps.map((p, i) => (
-              <SBox key={p.id} x={240} y={60 + i * 110} w={120} h={46} label={p.id} lines={[p.running ? 'running' : 'stopped']} tone={p.running ? 'ok' : 'off'} selected={sel === p.id} onClick={() => setSel(p.id)} />
+              <SBox key={p.id} x={240} y={60 + i * 110} w={120} h={46} label={p.id} lines={[p.running ? 'running' : 'stopped']} tone={p.running ? 'ok' : 'off'} selected={sel === p.id} onClick={() => setSel(p.id)} rotor="pump" running={p.running} />
             ))}
             <Pipe d="M200 80 H240 M200 190 H240" on={chOn > 0} flow={chOn > 0} />
             <Pipe d="M360 83 H400 V420 M360 193 H400" on={chOn > 0} flow={chOn > 0} />
@@ -54,7 +54,7 @@ export default function HvacPage() {
               return (
                 <g key={a.id}>
                   <Pipe d={`M400 ${y + 26} H440`} on={chOn > 0} flow={chOn > 0 && st.running} />
-                  <SBox x={440} y={y} w={210} h={56} label={a.id} lines={[st.fault ?? (st.running ? `fan ${fmtNum(st.fanPct)}% · supply ${fmtNum(st.supplyC, 1)} °C` : 'stopped')]} tone={st.fault ? 'crit' : st.running ? 'ok' : 'warn'} selected={sel === a.id} onClick={() => setSel(a.id)} />
+                  <SBox x={440} y={y} w={210} h={56} label={a.id} lines={[st.fault ?? (st.running ? `fan ${fmtNum(st.fanPct)}% · supply ${fmtNum(st.supplyC, 1)} °C` : 'stopped')]} tone={st.fault ? 'crit' : st.running ? 'ok' : 'warn'} selected={sel === a.id} onClick={() => setSel(a.id)} rotor="fan" running={st.running} />
                   <Pipe d={`M650 ${y + 28} H700`} on={st.running} flow={st.running} />
                   <SBox x={700} y={y} w={280} h={56} label={z.name} lines={[`${fmtNum(st.roomC, 1)} °C · ${fmtNum(st.rh)}% RH${z.dpSetPa ? ` · ${fmtNum(st.dpPa, 1)} Pa` : ''}`]} tone={dpLow ? 'crit' : out ? 'warn' : 'ok'} selected={sel === a.id} onClick={() => setSel(a.id)} />
                 </g>

@@ -1,8 +1,10 @@
 import { Edges, Html, OrbitControls } from '@react-three/drei';
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import { createContext, forwardRef, useContext, useImperativeHandle, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import * as THREE from 'three';
 import type { Department } from '@/domain/types';
 import type { TwinEngine } from '@/engine/engine';
+import type { HvacModel } from '@/engine/subsystems/hvac';
 import type { LiftModel } from '@/engine/subsystems/lifts';
 import { getModel } from '@/engine/subsystems';
 import { LIFTS } from '@/seed/subsystemAssets';
@@ -32,16 +34,19 @@ function useLabelPortal() {
 }
 
 export type Selection = { kind: 'dept'; id: string } | { kind: 'asset'; id: string } | null;
+export type ViewMode = 'exterior' | 'xray';
 
 export interface SceneProps {
   twin: TwinEngine;
   v: number;
+  mode: ViewMode;
   overlay: Overlay;
   exploded: boolean;
   visible: Record<string, boolean>;
   focus: string | null;
   markers: Record<string, boolean>;
   labels: boolean;
+  autoRotate: boolean;
   states: Map<string, DeptState>;
   selection: Selection;
   onSelect: (s: Selection) => void;
@@ -51,42 +56,97 @@ export interface BuildingHandle {
   reset: () => void;
 }
 
-const DEPT_H = 0.55;
-const SLAB = 0.06;
+const SLAB = 0.1;
+const DEPT_H = 0.68;
+const FACADE_H = 0.8;
+const HW = (PLATE_W * S) / 2 + 0.08; // facade half width
+const HD = (PLATE_D * S) / 2 + 0.08; // facade half depth
+const CAM_HOME = new THREE.Vector3(13, 9.5, 15.5);
+const CAM_START = new THREE.Vector3(30, 22, 34);
 type OrbitControlsImpl = ComponentRef<typeof OrbitControls>;
+
+const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 function stop(e: ThreeEvent<MouseEvent>) {
   e.stopPropagation();
 }
 
+/** Text drawn onto a canvas texture: no font files or network requests needed. */
+function useTextTexture(text: string, o: { w: number; h: number; fg: string; bg?: string; font: string }) {
+  return useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = o.w;
+    c.height = o.h;
+    const g = c.getContext('2d')!;
+    if (o.bg) {
+      g.fillStyle = o.bg;
+      g.fillRect(0, 0, o.w, o.h);
+    }
+    g.fillStyle = o.fg;
+    g.font = o.font;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, o.w / 2, o.h / 2 + 2);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [text, o.w, o.h, o.fg, o.bg, o.font]);
+}
+
+// Lighting state of a department in the exterior view: lit, dimmed, dark or alarm.
+interface Look {
+  color: string;
+  emissive: number;
+  pulse: boolean;
+  text: string;
+}
+
+function exteriorLook(t: TwinEngine, d: Department, st: DeptState): Look {
+  const p = t.deptPower.find((x) => x.departmentId === d.id);
+  if (p?.state === 'no_supply') return { color: '#10151c', emissive: 0, pulse: false, text: 'no supply (dark)' };
+  if (st.status === 'critical') return { color: C.critical, emissive: 0.9, pulse: true, text: 'critical' };
+  if (st.status === 'warning') return { color: C.warning, emissive: 0.7, pulse: false, text: 'warning' };
+  if (p?.state === 'ups_battery' || p?.state === 'partial') return { color: '#f2c77d', emissive: 0.32, pulse: false, text: p.label.toLowerCase() };
+  if (p?.state === 'generator') return { color: '#ffd9a1', emissive: 0.55, pulse: false, text: 'on generator' };
+  return { color: '#ffe6bd', emissive: 0.8, pulse: false, text: 'normal' };
+}
+
 function DeptBox({
   d,
   y,
-  color,
+  look,
+  mode,
   dim,
   selected,
   label,
-  text,
   onSelect,
 }: {
   d: Department;
   y: number;
-  color: string;
+  look: Look;
+  mode: ViewMode;
   dim: boolean;
   selected: boolean;
   label: boolean;
-  text: string;
   onSelect: () => void;
 }) {
   const [hover, setHover] = useState(false);
   const portal = useLabelPortal();
+  const mat = useRef<THREE.MeshStandardMaterial>(null);
   const [x, z] = toWorld(d.plate.x + d.plate.w / 2, d.plate.z + d.plate.d / 2);
-  const w = d.plate.w * S - 0.08;
-  const dd = d.plate.d * S - 0.08;
-  const abnormal = text !== 'normal';
+  const w = d.plate.w * S - 0.06;
+  const dd = d.plate.d * S - 0.06;
+  const ext = mode === 'exterior';
+  useFrame(({ clock }) => {
+    if (!mat.current) return;
+    const k = look.pulse && !reducedMotion ? 0.55 + 0.45 * Math.sin(clock.elapsedTime * 4) : 1;
+    mat.current.emissiveIntensity = (ext ? look.emissive : look.pulse ? 0.35 : 0.08) * k * (dim ? 0.15 : 1) + (selected ? 0.25 : 0);
+  });
   return (
     <group position={[x, y + SLAB + DEPT_H / 2, z]}>
       <mesh
+        castShadow={!ext}
         onClick={(e) => {
           stop(e);
           if (!dim) onSelect();
@@ -104,25 +164,18 @@ function DeptBox({
         }}
       >
         <boxGeometry args={[w, DEPT_H, dd]} />
-        <meshStandardMaterial
-          color={color}
-          transparent
-          opacity={dim ? 0.1 : selected || hover ? 0.95 : 0.78}
-          emissive={selected ? '#ffffff' : '#000000'}
-          emissiveIntensity={selected ? 0.06 : 0}
-          depthWrite={!dim}
-        />
-        {!dim && <Edges color={selected ? '#ffffff' : hover ? '#cbd5e1' : '#0b0f14'} lineWidth={selected ? 3 : 1} />}
+        <meshStandardMaterial ref={mat} color={look.color} emissive={look.color} roughness={0.9} transparent opacity={dim ? 0.08 : ext ? 0.95 : selected || hover ? 0.95 : 0.8} depthWrite={!dim} />
+        {!dim && (!ext || selected || hover) && <Edges color={selected ? '#ffffff' : hover ? '#e2e8f0' : '#0b0f14'} lineWidth={selected ? 3 : 1} />}
       </mesh>
-      {label && !dim && (
-        <Html portal={portal} center distanceFactor={11} position={[0, DEPT_H / 2 + 0.18, 0]} style={{ pointerEvents: 'none' }} zIndexRange={[20, 0]}>
+      {((label && !ext) || hover || selected) && !dim && (
+        <Html portal={portal} center distanceFactor={11} position={[0, DEPT_H / 2 + 0.2, 0]} style={{ pointerEvents: 'none' }} zIndexRange={[20, 0]}>
           <div
             className={`whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] leading-tight shadow ${selected ? 'border-white bg-black/85 text-white' : 'border-white/20 bg-black/70 text-white'}`}
           >
             <b>{d.id}</b> {d.name}
-            {abnormal && (
-              <div className="text-[10.5px] font-semibold" style={{ color: color === C.normal ? '#fff' : color }}>
-                {text.toUpperCase()}
+            {look.text !== 'normal' && (
+              <div className="text-[10.5px] font-semibold" style={{ color: look.color === '#10151c' ? '#94a3b8' : look.color }}>
+                {look.text.toUpperCase()}
               </div>
             )}
           </div>
@@ -132,18 +185,66 @@ function DeptBox({
   );
 }
 
-function Plate({ level, y, dim, name }: { level: number; y: number; dim: boolean; name: string }) {
-  const portal = useLabelPortal();
+// Floor: slab edge, curtain wall, mullions, corner columns.
+const MULLION_STEP = 0.42;
+const MULLIONS = (() => {
+  const pts: [number, number][] = [];
+  for (let x = -HW; x <= HW + 1e-6; x += MULLION_STEP) pts.push([x, HD], [x, -HD]);
+  for (let z = -HD + MULLION_STEP; z < HD - 1e-6; z += MULLION_STEP) pts.push([HW, z], [-HW, z]);
+  return pts;
+})();
+
+function Mullions({ y, opacity }: { y: number; opacity: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    MULLIONS.forEach(([x, z], i) => {
+      m.makeTranslation(x, y + SLAB + FACADE_H / 2, z);
+      ref.current!.setMatrixAt(i, m);
+    });
+    ref.current!.instanceMatrix.needsUpdate = true;
+  }, [y]);
   return (
-    <group position={[0, y, 0]}>
-      <mesh position={[0, SLAB / 2, 0]} raycast={() => null}>
-        <boxGeometry args={[PLATE_W * S + 0.3, SLAB, PLATE_D * S + 0.3]} />
-        <meshStandardMaterial color="#1a222d" transparent opacity={dim ? 0.12 : 0.9} depthWrite={!dim} />
+    <instancedMesh ref={ref} args={[undefined, undefined, MULLIONS.length]} raycast={() => null} castShadow>
+      <boxGeometry args={[0.035, FACADE_H, 0.035]} />
+      <meshStandardMaterial color="#b9c2cc" metalness={0.6} roughness={0.35} transparent opacity={opacity} />
+    </instancedMesh>
+  );
+}
+
+function Floor({ level, y, mode, dim, name }: { level: number; y: number; mode: ViewMode; dim: boolean; name: string }) {
+  const portal = useLabelPortal();
+  const ext = mode === 'exterior';
+  const glassOpacity = dim ? 0.03 : ext ? 0.42 : 0.07;
+  const frameOpacity = dim ? 0.05 : ext ? 1 : 0.25;
+  const W = HW * 2;
+  const D = HD * 2;
+  return (
+    <group>
+      <mesh position={[0, y + SLAB / 2, 0]} raycast={() => null} castShadow receiveShadow>
+        <boxGeometry args={[W + 0.1, SLAB, D + 0.1]} />
+        <meshStandardMaterial color={ext ? '#d3d8de' : '#1e2733'} roughness={0.8} transparent opacity={dim ? 0.1 : ext ? 1 : 0.9} depthWrite={!dim} />
       </mesh>
-      {!dim && (
-        <Html portal={portal} position={[-(PLATE_W * S) / 2 - 0.5, 0.25, (PLATE_D * S) / 2]} center style={{ pointerEvents: 'none' }} zIndexRange={[10, 0]}>
+      <mesh position={[0, y + SLAB + FACADE_H / 2, 0]} raycast={() => null}>
+        <boxGeometry args={[W, FACADE_H, D]} />
+        <meshStandardMaterial color="#5f86a6" metalness={0.55} roughness={0.08} transparent opacity={glassOpacity} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <Mullions y={y} opacity={frameOpacity} />
+      {[
+        [-HW, -HD],
+        [HW, -HD],
+        [-HW, HD],
+        [HW, HD],
+      ].map(([cx, cz], i) => (
+        <mesh key={i} position={[cx, y + SLAB + FACADE_H / 2, cz]} raycast={() => null} castShadow>
+          <boxGeometry args={[0.14, FACADE_H, 0.14]} />
+          <meshStandardMaterial color="#c9ced6" roughness={0.7} transparent opacity={frameOpacity} />
+        </mesh>
+      ))}
+      {!ext && !dim && (
+        <Html portal={portal} position={[-HW - 0.5, y + 0.3, HD]} center style={{ pointerEvents: 'none' }} zIndexRange={[10, 0]}>
           <div className="whitespace-nowrap rounded bg-black/60 px-1 text-[11px] font-semibold text-white" title={name}>
-            {level === ROOF_LEVEL ? 'Roof' : FLOORS.find((f) => f.level === level)?.id}
+            {FLOORS.find((f) => f.level === level)?.id}
           </div>
         </Html>
       )}
@@ -162,6 +263,370 @@ function RoomBox({ id, y, dim }: { id: string; y: number; dim: boolean }) {
   );
 }
 
+// Roof: parapet, plant, helipad, signage, aviation light.
+function Fan({ x, y, z, running }: { x: number; y: number; z: number; running: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (ref.current && running && !reducedMotion) ref.current.rotation.y += dt * 9;
+  });
+  return (
+    <group position={[x, y, z]}>
+      <mesh raycast={() => null}>
+        <cylinderGeometry args={[0.2, 0.2, 0.04, 20]} />
+        <meshStandardMaterial color="#20262e" />
+      </mesh>
+      <group ref={ref} position={[0, 0.03, 0]}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} rotation={[0, (i * Math.PI * 2) / 3, 0]} raycast={() => null}>
+            <boxGeometry args={[0.36, 0.01, 0.06]} />
+            <meshStandardMaterial color="#9aa4af" metalness={0.6} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+function Blink({ position, color, period = 1.6, phase = 0, size = 0.05 }: { position: [number, number, number]; color: string; period?: number; phase?: number; size?: number }) {
+  const mat = useRef<THREE.MeshStandardMaterial>(null);
+  useFrame(({ clock }) => {
+    if (!mat.current) return;
+    const on = reducedMotion || ((clock.elapsedTime + phase) % period) / period < 0.35;
+    mat.current.emissiveIntensity = on ? 3 : 0.15;
+  });
+  return (
+    <mesh position={position} raycast={() => null}>
+      <sphereGeometry args={[size, 10, 10]} />
+      <meshStandardMaterial ref={mat} color={color} emissive={color} emissiveIntensity={2} toneMapped={false} />
+    </mesh>
+  );
+}
+
+function Roof({ y, dim, chillersRunning }: { y: number; dim: boolean; chillersRunning: boolean[] }) {
+  const sign = useTextTexture('MERIDIAN REFERRAL HOSPITAL', { w: 1024, h: 96, fg: '#f8fafc', font: '600 64px "Barlow Semi Condensed", Arial, sans-serif' });
+  const cross = useTextTexture('+', { w: 128, h: 128, fg: '#ffffff', bg: '#d62839', font: 'bold 128px Arial, sans-serif' });
+  const heli = useTextTexture('H', { w: 256, h: 256, fg: '#f8fafc', font: 'bold 190px Arial, sans-serif' });
+  const o = dim ? 0.08 : 1;
+  const W = HW * 2;
+  const D = HD * 2;
+  const top = y + 0.12;
+  return (
+    <group>
+      <mesh position={[0, y + 0.06, 0]} raycast={() => null} receiveShadow castShadow>
+        <boxGeometry args={[W + 0.1, 0.12, D + 0.1]} />
+        <meshStandardMaterial color="#3a424d" roughness={0.95} transparent opacity={o} />
+      </mesh>
+      {[
+        [0, HD + 0.03, W + 0.16, 0.06],
+        [0, -HD - 0.03, W + 0.16, 0.06],
+        [HW + 0.03, 0, 0.06, D],
+        [-HW - 0.03, 0, 0.06, D],
+      ].map(([px, pz, w, d], i) => (
+        <mesh key={i} position={[px, top + 0.09, pz]} raycast={() => null} castShadow>
+          <boxGeometry args={[w, 0.18, d]} />
+          <meshStandardMaterial color="#d3d8de" transparent opacity={o} />
+        </mesh>
+      ))}
+      <mesh position={[0.45, top + 0.4, 0]} raycast={() => null} castShadow>
+        <boxGeometry args={[1.9, 0.8, 0.9]} />
+        <meshStandardMaterial color="#cfd5dc" roughness={0.8} transparent opacity={o} />
+      </mesh>
+      <mesh position={[0.45, top + 0.45, 0.452]} raycast={() => null}>
+        <planeGeometry args={[0.5, 0.5]} />
+        <meshStandardMaterial map={cross} emissive="#ffffff" emissiveMap={cross} emissiveIntensity={0.8} transparent opacity={o} toneMapped={false} />
+      </mesh>
+      {!dim && <Blink position={[0.45, top + 0.88, 0]} color="#ff2d2d" period={1.5} />}
+      {[2.4, 3.65].map((cx, i) => (
+        <group key={cx}>
+          <mesh position={[cx, top + 0.25, -1.5]} raycast={() => null} castShadow>
+            <boxGeometry args={[1.05, 0.5, 1.1]} />
+            <meshStandardMaterial color="#8d99a6" metalness={0.4} roughness={0.5} transparent opacity={o} />
+          </mesh>
+          {!dim &&
+            [
+              [-0.24, -1.75],
+              [0.24, -1.75],
+              [-0.24, -1.25],
+              [0.24, -1.25],
+            ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={chillersRunning[i]} />)}
+        </group>
+      ))}
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} position={[2.2 + i * 0.85, top + 0.18, 1.6]} raycast={() => null} castShadow>
+          <boxGeometry args={[0.7, 0.36, 1.1]} />
+          <meshStandardMaterial color="#a7b1bc" metalness={0.3} roughness={0.6} transparent opacity={o} />
+        </mesh>
+      ))}
+      <mesh position={[3.05, top + 0.08, 0.55]} raycast={() => null}>
+        <boxGeometry args={[2.6, 0.16, 0.2]} />
+        <meshStandardMaterial color="#b8c0c8" metalness={0.5} transparent opacity={o} />
+      </mesh>
+      <mesh position={[-0.9, top + 0.35, 1.6]} raycast={() => null} castShadow>
+        <cylinderGeometry args={[0.42, 0.42, 0.7, 28]} />
+        <meshStandardMaterial color="#7aa7c7" roughness={0.4} metalness={0.2} transparent opacity={o} />
+      </mesh>
+      <group position={[-3.2, top + 0.2, -0.1]}>
+        <mesh raycast={() => null} castShadow receiveShadow>
+          <cylinderGeometry args={[1.45, 1.45, 0.08, 48]} />
+          <meshStandardMaterial color="#2c333c" transparent opacity={o} />
+        </mesh>
+        <mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+          <ringGeometry args={[1.05, 1.18, 48]} />
+          <meshStandardMaterial color="#f5c542" emissive="#f5c542" emissiveIntensity={0.25} transparent opacity={o} />
+        </mesh>
+        <mesh position={[0, 0.046, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+          <planeGeometry args={[1.2, 1.2]} />
+          <meshStandardMaterial map={heli} transparent opacity={o} depthWrite={false} />
+        </mesh>
+        {!dim &&
+          Array.from({ length: 10 }, (_, i) => {
+            const a = (i / 10) * Math.PI * 2;
+            return <Blink key={i} position={[Math.cos(a) * 1.38, 0.07, Math.sin(a) * 1.38]} color="#4ade80" period={2.4} phase={i * 0.12} size={0.035} />;
+          })}
+      </group>
+      <mesh position={[-0.5, top + 0.42, HD + 0.07]} raycast={() => null}>
+        <planeGeometry args={[5.2, 0.48]} />
+        <meshStandardMaterial map={sign} transparent emissive="#ffffff" emissiveMap={sign} emissiveIntensity={1.1} opacity={o} depthWrite={false} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+// Site: ground, roads, parking, trees, canopies, ambulances.
+const RING = { x: 9.5, z: 7.6 };
+const ROAD_W = 1.15;
+
+function Trees({ y }: { y: number }) {
+  const trunks = useRef<THREE.InstancedMesh>(null);
+  const crowns = useRef<THREE.InstancedMesh>(null);
+  const pos = useMemo(() => {
+    const p: [number, number, number][] = [];
+    let s = 7;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let x = -12; x <= 12; x += 1.6) p.push([x + r() * 0.4, -9.4 - r() * 1.2, 0.7 + r() * 0.5]);
+    for (let z = -6.5; z <= 6.5; z += 1.7) {
+      p.push([11.6 + r() * 0.8, z, 0.7 + r() * 0.5]);
+      p.push([-11.8 - r() * 0.8, z, 0.7 + r() * 0.5]);
+    }
+    for (let x = -7.5; x <= -1; x += 1.5) p.push([x + r() * 0.3, 5.3 + r() * 0.5, 0.6 + r() * 0.4]);
+    for (let x = -12; x <= 12; x += 2.2) if (Math.abs(x - 1.9) > 1.4) p.push([x, 9.6 + r(), 0.7 + r() * 0.4]);
+    return p;
+  }, []);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    pos.forEach(([x, z, h], i) => {
+      m.compose(new THREE.Vector3(x, y + 0.2 * h, z), q, new THREE.Vector3(1, h, 1));
+      trunks.current!.setMatrixAt(i, m);
+      m.compose(new THREE.Vector3(x, y + 0.55 * h + 0.25, z), q, new THREE.Vector3(h, h * 1.1, h));
+      crowns.current!.setMatrixAt(i, m);
+    });
+    trunks.current!.instanceMatrix.needsUpdate = true;
+    crowns.current!.instanceMatrix.needsUpdate = true;
+  }, [pos, y]);
+  return (
+    <group>
+      <instancedMesh ref={trunks} args={[undefined, undefined, pos.length]} raycast={() => null} castShadow>
+        <cylinderGeometry args={[0.05, 0.07, 0.4, 6]} />
+        <meshStandardMaterial color="#4a3a2a" />
+      </instancedMesh>
+      <instancedMesh ref={crowns} args={[undefined, undefined, pos.length]} raycast={() => null} castShadow>
+        <icosahedronGeometry args={[0.38, 0]} />
+        <meshStandardMaterial color="#2f6b4f" roughness={0.9} flatShading />
+      </instancedMesh>
+    </group>
+  );
+}
+
+function Road({ x, z, w, d, y }: { x: number; z: number; w: number; d: number; y: number }) {
+  return (
+    <mesh position={[x, y + 0.006, z]} raycast={() => null} receiveShadow>
+      <boxGeometry args={[w, 0.012, d]} />
+      <meshStandardMaterial color="#2b3038" roughness={0.95} />
+    </mesh>
+  );
+}
+
+function Markings({ y }: { y: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const items = useMemo(() => {
+    const it: [number, number, number, number][] = [];
+    for (let x = -RING.x + 0.8; x < RING.x - 0.4; x += 1) it.push([x, RING.z, 0.45, 0.04], [x, -RING.z, 0.45, 0.04]);
+    for (let z = -RING.z + 0.8; z < RING.z - 0.4; z += 1) it.push([RING.x, z, 0.04, 0.45], [-RING.x, z, 0.04, 0.45]);
+    for (let x = 3.9; x <= 8.3; x += 0.55) it.push([x, 5.0, 0.03, 0.9], [x, 6.25, 0.03, 0.9]);
+    it.push([-7.2, -0.75, 1.3, 0.04], [-7.2, 0.75, 1.3, 0.04]);
+    return it;
+  }, []);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    items.forEach(([x, z, w, d], i) => {
+      m.compose(new THREE.Vector3(x, y + 0.014, z), q, new THREE.Vector3(w, 1, d));
+      ref.current!.setMatrixAt(i, m);
+    });
+    ref.current!.instanceMatrix.needsUpdate = true;
+  }, [items, y]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} raycast={() => null}>
+      <boxGeometry args={[1, 0.004, 1]} />
+      <meshStandardMaterial color="#d8dde3" emissive="#d8dde3" emissiveIntensity={0.15} />
+    </instancedMesh>
+  );
+}
+
+function Ambulance({ moving, y, at, rotY = 0 }: { moving: boolean; y: number; at?: [number, number]; rotY?: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const red = useRef<THREE.MeshStandardMaterial>(null);
+  const blue = useRef<THREE.MeshStandardMaterial>(null);
+  const per = 2 * (2 * RING.x + 2 * RING.z);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (red.current && blue.current) {
+      const ph = reducedMotion ? 0 : Math.floor(t * 6) % 2;
+      red.current.emissiveIntensity = ph ? 3 : 0.2;
+      blue.current.emissiveIntensity = ph ? 0.2 : 3;
+    }
+    if (!moving || !ref.current || reducedMotion) return;
+    // Drive around the ring road, keeping to one lane.
+    let s = (t * 1.6) % per;
+    const lane = 0.27;
+    const legs: [number, number, number, number, number][] = [
+      [-RING.x, RING.z - lane, RING.x, RING.z - lane, 0],
+      [RING.x - lane, RING.z, RING.x - lane, -RING.z, Math.PI / 2],
+      [RING.x, -RING.z + lane, -RING.x, -RING.z + lane, Math.PI],
+      [-RING.x + lane, -RING.z, -RING.x + lane, RING.z, -Math.PI / 2],
+    ];
+    for (const [x0, z0, x1, z1, r] of legs) {
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (s <= len) {
+        const k = s / len;
+        ref.current.position.set(x0 + (x1 - x0) * k, y, z0 + (z1 - z0) * k);
+        ref.current.rotation.y = r;
+        return;
+      }
+      s -= len;
+    }
+  });
+  return (
+    <group ref={ref} position={at ? [at[0], y, at[1]] : [-RING.x, y, RING.z]} rotation={[0, rotY, 0]}>
+      <mesh position={[0, 0.17, 0]} raycast={() => null} castShadow>
+        <boxGeometry args={[0.62, 0.3, 0.3]} />
+        <meshStandardMaterial color="#f4f6f8" roughness={0.4} />
+      </mesh>
+      {[0.152, -0.152].map((z) => (
+        <mesh key={z} position={[0, 0.17, z]} raycast={() => null}>
+          <boxGeometry args={[0.62, 0.05, 0.002]} />
+          <meshStandardMaterial color="#d62839" />
+        </mesh>
+      ))}
+      <mesh position={[0.39, 0.12, 0]} raycast={() => null} castShadow>
+        <boxGeometry args={[0.18, 0.2, 0.28]} />
+        <meshStandardMaterial color="#e9edf1" />
+      </mesh>
+      <mesh position={[0.45, 0.16, 0]} raycast={() => null}>
+        <boxGeometry args={[0.06, 0.09, 0.26]} />
+        <meshStandardMaterial color="#1c2733" metalness={0.6} roughness={0.1} />
+      </mesh>
+      <mesh position={[0.18, 0.34, -0.07]} raycast={() => null}>
+        <boxGeometry args={[0.08, 0.04, 0.1]} />
+        <meshStandardMaterial ref={red} color="#ff2b2b" emissive="#ff2b2b" toneMapped={false} />
+      </mesh>
+      <mesh position={[0.18, 0.34, 0.07]} raycast={() => null}>
+        <boxGeometry args={[0.08, 0.04, 0.1]} />
+        <meshStandardMaterial ref={blue} color="#3b82f6" emissive="#3b82f6" toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function Site({ y, xray }: { y: number; xray: boolean }) {
+  const er = useTextTexture('EMERGENCY', { w: 512, h: 96, fg: '#ffffff', bg: '#c1121f', font: 'bold 70px Arial, sans-serif' });
+  const main = useTextTexture('MAIN ENTRANCE', { w: 512, h: 96, fg: '#0b1220', bg: '#e8edf2', font: '600 58px Arial, sans-serif' });
+  const o = xray ? 0.3 : 1;
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y - 0.004, 0]} receiveShadow raycast={() => null}>
+        <planeGeometry args={[80, 80]} />
+        <meshStandardMaterial color="#17221d" roughness={1} transparent opacity={xray ? 0.35 : 1} depthWrite={!xray} />
+      </mesh>
+      <mesh position={[0, y + 0.003, 0.4]} raycast={() => null} receiveShadow>
+        <boxGeometry args={[HW * 2 + 2.2, 0.006, HD * 2 + 3]} />
+        <meshStandardMaterial color="#59616b" roughness={0.9} transparent opacity={o} depthWrite={!xray} />
+      </mesh>
+      {!xray && (
+        <>
+          <Road x={0} z={RING.z} w={RING.x * 2 + ROAD_W} d={ROAD_W} y={y} />
+          <Road x={0} z={-RING.z} w={RING.x * 2 + ROAD_W} d={ROAD_W} y={y} />
+          <Road x={RING.x} z={0} w={ROAD_W} d={RING.z * 2} y={y} />
+          <Road x={-RING.x} z={0} w={ROAD_W} d={RING.z * 2} y={y} />
+          <Road x={1.9} z={(RING.z + HD + 1.2) / 2} w={1.4} d={RING.z - HD - 1.2} y={y} />
+          <Road x={-(RING.x + HW + 0.2) / 2} z={0} w={RING.x - HW - 0.2} d={2.2} y={y} />
+          <Road x={6.1} z={5.6} w={5} d={2.4} y={y} />
+          <Markings y={y} />
+          <Trees y={y} />
+          <Ambulance moving y={y} />
+          <Ambulance moving={false} y={y} at={[-7.0, 0]} rotY={Math.PI} />
+        </>
+      )}
+      <group position={[-HW - 0.75, y, 0]}>
+        <mesh position={[0, 0.62, 0]} raycast={() => null} castShadow>
+          <boxGeometry args={[1.5, 0.07, 2.6]} />
+          <meshStandardMaterial color="#e5e9ee" transparent opacity={o} />
+        </mesh>
+        {[-1.1, 1.1].map((z) => (
+          <mesh key={z} position={[-0.65, 0.31, z]} raycast={() => null} castShadow>
+            <cylinderGeometry args={[0.035, 0.035, 0.62, 10]} />
+            <meshStandardMaterial color="#cbd2da" transparent opacity={o} />
+          </mesh>
+        ))}
+        <mesh position={[-0.76, 0.75, 0]} rotation={[0, -Math.PI / 2, 0]} raycast={() => null}>
+          <planeGeometry args={[1.9, 0.36]} />
+          <meshStandardMaterial map={er} emissive="#ffffff" emissiveMap={er} emissiveIntensity={0.9} toneMapped={false} transparent opacity={o} />
+        </mesh>
+      </group>
+      <group position={[1.9, y, HD + 0.75]}>
+        <mesh position={[0, 0.62, 0]} raycast={() => null} castShadow>
+          <boxGeometry args={[2.8, 0.07, 1.5]} />
+          <meshStandardMaterial color="#e5e9ee" transparent opacity={o} />
+        </mesh>
+        {[-1.25, 1.25].map((x) => (
+          <mesh key={x} position={[x, 0.31, 0.65]} raycast={() => null} castShadow>
+            <cylinderGeometry args={[0.035, 0.035, 0.62, 10]} />
+            <meshStandardMaterial color="#cbd2da" transparent opacity={o} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.74, 0.76]} raycast={() => null}>
+          <planeGeometry args={[1.6, 0.3]} />
+          <meshStandardMaterial map={main} emissive="#ffffff" emissiveMap={main} emissiveIntensity={0.5} toneMapped={false} transparent opacity={o} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Night-sky dome with a horizon glow, drawn with a tiny shader so no image files are loaded. */
+function SkyDome() {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { top: { value: new THREE.Color('#060a13') }, mid: { value: new THREE.Color('#13213a') }, bottom: { value: new THREE.Color('#2a3a55') } },
+        vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader:
+          'uniform vec3 top; uniform vec3 mid; uniform vec3 bottom; varying vec3 vP; void main(){ float h = vP.y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.6, h)) : mix(bottom, mid, smoothstep(-0.05, 0.08, h)); gl_FragColor = vec4(c, 1.0); }',
+      }),
+    [],
+  );
+  return (
+    <mesh material={mat} raycast={() => null}>
+      <sphereGeometry args={[120, 32, 16]} />
+    </mesh>
+  );
+}
+
+// Equipment markers and lifts (X-ray view).
 function Marker({
   id,
   x,
@@ -185,6 +650,13 @@ function Marker({
 }) {
   const portal = useLabelPortal();
   const ring = status === 'critical' ? C.critical : status === 'warning' ? C.warning : null;
+  const ringRef = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (ringRef.current && !reducedMotion) {
+      ringRef.current.rotation.y = clock.elapsedTime * 2;
+      ringRef.current.position.y = 0.3 + Math.sin(clock.elapsedTime * 3) * 0.04;
+    }
+  });
   return (
     <group position={[x, y, z]}>
       <mesh
@@ -196,16 +668,16 @@ function Marker({
         onPointerOut={() => (document.body.style.cursor = '')}
       >
         <cylinderGeometry args={[0.11, 0.11, 0.3, 14]} />
-        <meshStandardMaterial color={color} transparent opacity={dim ? 0.1 : 1} emissive={selected ? '#ffffff' : '#000'} emissiveIntensity={selected ? 0.5 : 0} />
+        <meshStandardMaterial color={color} transparent opacity={dim ? 0.1 : 1} emissive={selected ? '#ffffff' : color} emissiveIntensity={selected ? 0.6 : 0.15} />
       </mesh>
       {ring && !dim && (
-        <mesh position={[0, 0.25, 0]} raycast={() => null}>
+        <mesh ref={ringRef} position={[0, 0.3, 0]} raycast={() => null}>
           <octahedronGeometry args={[0.1]} />
-          <meshStandardMaterial color={ring} emissive={ring} emissiveIntensity={0.6} />
+          <meshStandardMaterial color={ring} emissive={ring} emissiveIntensity={1.2} toneMapped={false} />
         </mesh>
       )}
       {selected && (
-        <Html portal={portal} center position={[0, 0.5, 0]} style={{ pointerEvents: 'none' }} zIndexRange={[30, 0]}>
+        <Html portal={portal} center position={[0, 0.55, 0]} style={{ pointerEvents: 'none' }} zIndexRange={[30, 0]}>
           <div className="whitespace-nowrap rounded border border-white bg-black/85 px-1.5 py-0.5 font-mono text-[11px] text-white">{id}</div>
         </Html>
       )}
@@ -213,43 +685,125 @@ function Marker({
   );
 }
 
-function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null> }) {
-  const { twin, overlay, exploded, visible, focus, markers, labels, states, selection, onSelect } = p;
+function LiftCar({ x, z, targetY, color, selected, onSelect }: { x: number; z: number; targetY: number; color: string; selected: boolean; onSelect: () => void }) {
+  const ref = useRef<THREE.Mesh>(null);
+  // Ease toward the simulated position so cars glide between 200 ms updates.
+  useFrame((_, dt) => {
+    if (!ref.current) return;
+    const cur = ref.current.position.y;
+    ref.current.position.y = reducedMotion ? targetY : cur + (targetY - cur) * Math.min(1, dt * 6);
+  });
+  return (
+    <mesh
+      ref={ref}
+      position={[x, targetY, z]}
+      onClick={(e) => {
+        stop(e);
+        onSelect();
+      }}
+      onPointerOver={() => (document.body.style.cursor = 'pointer')}
+      onPointerOut={() => (document.body.style.cursor = '')}
+    >
+      <boxGeometry args={[0.2, 0.3, 0.2]} />
+      <meshStandardMaterial color={color} emissive={selected ? '#ffffff' : color} emissiveIntensity={selected ? 0.6 : 0.25} />
+    </mesh>
+  );
+}
+
+// Camera: fly-in on load and on reset.
+function CameraRig({ controls, flyKey, target }: { controls: RefObject<OrbitControlsImpl | null>; flyKey: number; target: THREE.Vector3 }) {
+  const { camera } = useThree();
+  const anim = useRef<{ t: number; from: THREE.Vector3; fromT: THREE.Vector3 } | null>(null);
+  useEffect(() => {
+    const c = controls.current as unknown as { target: THREE.Vector3 } | null;
+    if (flyKey === 0) camera.position.copy(CAM_START);
+    anim.current = { t: 0, from: camera.position.clone(), fromT: c ? c.target.clone() : target.clone() };
+  }, [flyKey, camera, controls, target]);
+  useFrame((_, dt) => {
+    const a = anim.current;
+    if (!a) return;
+    a.t = Math.min(1, a.t + dt / (reducedMotion ? 0.01 : 2.2));
+    const k = 1 - Math.pow(1 - a.t, 3);
+    camera.position.lerpVectors(a.from, CAM_HOME, k);
+    const c = controls.current as unknown as { target: THREE.Vector3; update: () => void } | null;
+    if (c) {
+      c.target.lerpVectors(a.fromT, target, k);
+      c.update();
+    }
+    if (a.t >= 1) anim.current = null;
+  });
+  return null;
+}
+
+function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; flyKey: number }) {
+  const { twin, mode, overlay, exploded, visible, focus, markers, labels, states, selection, onSelect } = p;
+  const xray = mode === 'xray';
   const dimFloor = (floorId: string) => !!focus && focus !== floorId;
   const lifts = getModel<LiftModel>(twin.subsystems, 'lifts').lifts;
-  const roofY = floorY(ROOF_LEVEL - 1, exploded) + SLAB + DEPT_H + 0.05;
-  const yOfLevel = (level: number) => (level === ROOF_LEVEL ? roofY : floorY(level, exploded));
+  const hvac = getModel<HvacModel>(twin.subsystems, 'hvac').s;
+  const groundY = floorY(0, exploded) - 0.002;
+  const roofBase = floorY(4, exploded) + SLAB + FACADE_H;
+  const roofTop = roofBase + 0.12;
+  const yOfLevel = (level: number) => (level === ROOF_LEVEL ? roofTop : floorY(level, exploded));
+  const target = useMemo(() => new THREE.Vector3(0, floorY(2, exploded), 0), [exploded]);
   return (
     <>
-      <ambientLight intensity={0.75} />
-      <directionalLight position={[8, 14, 6]} intensity={1.1} />
-      <directionalLight position={[-6, 6, -8]} intensity={0.35} />
-      <OrbitControls ref={p.controls} makeDefault target={[0, floorY(1.5, exploded), 0]} maxPolarAngle={Math.PI / 2.05} minDistance={4} maxDistance={40} enableDamping={false} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} onClick={() => onSelect(null)}>
-        <planeGeometry args={[40, 30]} />
-        <meshStandardMaterial color="#10151c" />
-      </mesh>
-      <gridHelper args={[40, 40, '#1f2833', '#161d26']} position={[0, -0.01, 0]} />
+      <SkyDome />
+      <fog attach="fog" args={['#0b1424', 38, 95]} />
+      <hemisphereLight args={['#9fb6d6', '#1a2420', 0.55]} />
+      <directionalLight
+        position={[14, 22, 12]}
+        intensity={1.25}
+        color="#dfe8ff"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-16}
+        shadow-camera-right={16}
+        shadow-camera-top={16}
+        shadow-camera-bottom={-16}
+        shadow-bias={-0.0005}
+      />
+      <directionalLight position={[-10, 6, -8]} intensity={0.3} color="#7aa2ff" />
+      <OrbitControls
+        ref={p.controls}
+        makeDefault
+        target={target}
+        maxPolarAngle={Math.PI / 2.08}
+        minDistance={4}
+        maxDistance={48}
+        enableDamping
+        dampingFactor={0.08}
+        autoRotate={p.autoRotate && !reducedMotion}
+        autoRotateSpeed={0.6}
+      />
+      <CameraRig controls={p.controls} flyKey={p.flyKey} target={target} />
+      <Site y={groundY} xray={xray} />
       {FLOORS.filter((f) => visible[f.id]).map((f) => {
         const y = floorY(f.level, exploded);
         const dim = dimFloor(f.id);
+        if (f.level < 0 && !xray) return null; // the basement stays underground in the exterior view
         return (
           <group key={f.id}>
-            <Plate level={f.level} y={y} dim={dim} name={f.name} />
-            {f.id === 'B1' &&
+            <Floor level={f.level} y={y} mode={mode} dim={dim} name={f.name} />
+            {xray &&
+              f.id === 'B1' &&
               Object.keys(ROOM_PLATE)
                 .filter((r) => r !== 'RM-ROOF')
                 .map((r) => <RoomBox key={r} id={r} y={y} dim={dim} />)}
             {DEPARTMENTS.filter((d) => d.floorId === f.id && d.id !== 'PLT').map((d) => {
               const st = states.get(d.id)!;
-              const { color, text } = overlayColor(overlay, twin, d, st);
+              let look: Look;
+              if (xray) {
+                const o = overlayColor(overlay, twin, d, st);
+                look = { color: o.color, emissive: 0.1, pulse: st.status === 'critical' && overlay === 'status', text: o.text };
+              } else look = exteriorLook(twin, d, st);
               return (
                 <DeptBox
                   key={d.id}
                   d={d}
                   y={y}
-                  color={color}
-                  text={text}
+                  look={look}
+                  mode={mode}
                   dim={dim}
                   selected={selection?.kind === 'dept' && selection.id === d.id}
                   label={labels && (exploded || focus === f.id)}
@@ -260,29 +814,32 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null> }
           </group>
         );
       })}
-      {visible.L4 && <RoomBox id="RM-ROOF" y={roofY - SLAB - 0.01} dim={dimFloor('L4')} />}
-      {PLACEMENTS.filter((pl) => markers[pl.asset.subsystem]).map((pl) => {
-        const floorId = pl.level === ROOF_LEVEL ? 'L4' : (FLOORS.find((f) => f.level === pl.level)?.id ?? 'L0');
-        if (!visible[floorId]) return null;
-        const [x, z] = toWorld(pl.x, pl.z);
-        const color = SUBSYSTEM_MARKERS.find((m) => m.id === pl.asset.subsystem)?.color ?? '#fff';
-        const y = yOfLevel(pl.level) + SLAB + 0.15;
-        return (
-          <Marker
-            key={pl.asset.id}
-            id={pl.asset.id}
-            x={x}
-            y={y}
-            z={z}
-            color={color}
-            status={assetStatus(twin, pl.asset.id)}
-            selected={selection?.kind === 'asset' && selection.id === pl.asset.id}
-            dim={dimFloor(floorId)}
-            onSelect={() => onSelect({ kind: 'asset', id: pl.asset.id })}
-          />
-        );
-      })}
-      {markers.lifts &&
+      {visible.L4 && <Roof y={roofBase} dim={dimFloor('L4') || xray} chillersRunning={hvac.chillers.map((c) => c.running)} />}
+      {xray && visible.L4 && <RoomBox id="RM-ROOF" y={roofTop - SLAB} dim={dimFloor('L4')} />}
+      {xray &&
+        PLACEMENTS.filter((pl) => markers[pl.asset.subsystem]).map((pl) => {
+          const floorId = pl.level === ROOF_LEVEL ? 'L4' : (FLOORS.find((f) => f.level === pl.level)?.id ?? 'L0');
+          if (!visible[floorId]) return null;
+          const [x, z] = toWorld(pl.x, pl.z);
+          const color = SUBSYSTEM_MARKERS.find((m) => m.id === pl.asset.subsystem)?.color ?? '#fff';
+          const y = yOfLevel(pl.level) + SLAB + 0.15;
+          return (
+            <Marker
+              key={pl.asset.id}
+              id={pl.asset.id}
+              x={x}
+              y={y}
+              z={z}
+              color={color}
+              status={assetStatus(twin, pl.asset.id)}
+              selected={selection?.kind === 'asset' && selection.id === pl.asset.id}
+              dim={dimFloor(floorId)}
+              onSelect={() => onSelect({ kind: 'asset', id: pl.asset.id })}
+            />
+          );
+        })}
+      {xray &&
+        markers.lifts &&
         lifts.map((l, i) => {
           const spec = LIFTS[i];
           const [x, z] = toWorld(46 + i * 3, 30);
@@ -290,26 +847,14 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null> }
           const y0 = floorY(minL, exploded);
           const y1 = floorY(4, exploded) + SLAB + DEPT_H;
           const carY = floorY(l.pos, exploded) + SLAB + 0.2;
-          const bad = l.st === 'FAULT' ? C.critical : l.st === 'NO_POWER' ? C.warning : l.st === 'MAINTENANCE' ? C.unknown : '#e2e8f0';
-          const sel = selection?.kind === 'asset' && selection.id === l.id;
+          const col = l.st === 'FAULT' ? C.critical : l.st === 'NO_POWER' ? C.warning : l.st === 'MAINTENANCE' ? C.unknown : '#e2e8f0';
           return (
             <group key={l.id}>
               <mesh position={[x, (y0 + y1) / 2, z]} raycast={() => null}>
                 <boxGeometry args={[0.24, y1 - y0, 0.24]} />
                 <meshStandardMaterial color="#94a3b8" transparent opacity={0.12} depthWrite={false} />
               </mesh>
-              <mesh
-                position={[x, carY, z]}
-                onClick={(e) => {
-                  stop(e);
-                  onSelect({ kind: 'asset', id: l.id });
-                }}
-                onPointerOver={() => (document.body.style.cursor = 'pointer')}
-                onPointerOut={() => (document.body.style.cursor = '')}
-              >
-                <boxGeometry args={[0.2, 0.3, 0.2]} />
-                <meshStandardMaterial color={bad} emissive={sel ? '#ffffff' : '#000'} emissiveIntensity={sel ? 0.5 : 0} />
-              </mesh>
+              <LiftCar x={x} z={z} targetY={carY} color={col} selected={selection?.kind === 'asset' && selection.id === l.id} onSelect={() => onSelect({ kind: 'asset', id: l.id })} />
             </group>
           );
         })}
@@ -320,20 +865,20 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null> }
 const Building = forwardRef<BuildingHandle, SceneProps>(function Building(props, ref) {
   const controls = useRef<OrbitControlsImpl | null>(null);
   const labels = useRef<HTMLDivElement>(null);
-  useImperativeHandle(ref, () => ({ reset: () => controls.current?.reset() }), []);
+  const [flyKey, setFlyKey] = useState(0);
+  useImperativeHandle(ref, () => ({ reset: () => setFlyKey((k) => k + 1) }), []);
   return (
     <div className="relative h-full w-full">
       <Canvas
-        camera={{ position: [12, 12, 16], fov: 42 }}
+        shadows
+        camera={{ position: CAM_START.toArray(), fov: 40, near: 0.1, far: 300 }}
         dpr={[1, 2]}
-        frameloop="demand"
-        gl={{ antialias: true, preserveDrawingBuffer: true }}
+        gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping }}
         onPointerMissed={() => props.onSelect(null)}
-        aria-label="3D schematic model of the hospital"
+        aria-label="3D model of the hospital building"
       >
-        <color attach="background" args={['#0d1117']} />
         <LabelLayer.Provider value={labels}>
-          <Scene {...props} controls={controls} />
+          <Scene {...props} controls={controls} flyKey={flyKey} />
         </LabelLayer.Provider>
       </Canvas>
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden" />

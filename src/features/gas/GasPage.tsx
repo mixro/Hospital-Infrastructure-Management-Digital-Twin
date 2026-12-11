@@ -34,8 +34,8 @@ export default function GasPage() {
           <Schematic w={1000} h={440} label="Medical gas schematic">
             <SBox x={20} y={30} w={190} h={70} label="O2-VIE" lines={[`LOX ${fmtNum(s.vieLevelPct)}%`, s.source === 'VIE' ? 'supplying' : 'standby / empty']} tone={s.vieLevelPct < 15 ? 'crit' : s.vieLevelPct < 30 ? 'warn' : 'ok'} selected={sel === 'O2-VIE'} onClick={() => setSel('O2-VIE')} />
             <SBox x={20} y={120} w={190} h={70} label="O2-MAN" lines={[`Bank A ${fmtNum(s.bankA)}% · B ${fmtNum(s.bankB)}%`, srcLabel]} tone={s.source === 'VIE' ? 'ok' : 'warn'} selected={sel === 'O2-MAN'} onClick={() => setSel('O2-MAN')} />
-            <SBox x={20} y={230} w={190} h={70} label="MA-1" lines={[s.airPlantRunning ? 'running' : 'stopped (no supply)', `receiver ${fmtNum(s.airReceiverBar, 1)} bar`]} tone={s.airPlantRunning ? 'ok' : 'warn'} selected={sel === 'MA-1'} onClick={() => setSel('MA-1')} />
-            <SBox x={20} y={330} w={190} h={70} label="VAC-1" lines={[s.vacPlantRunning ? 'running' : 'stopped (no supply)', `reservoir ${fmtNum(s.vacReserveKpa)} kPa`]} tone={s.vacPlantRunning ? 'ok' : 'warn'} selected={sel === 'VAC-1'} onClick={() => setSel('VAC-1')} />
+            <SBox x={20} y={230} w={190} h={70} label="MA-1" lines={[s.airPlantRunning ? 'running' : 'stopped (no supply)', `receiver ${fmtNum(s.airReceiverBar, 1)} bar`]} tone={s.airPlantRunning ? 'ok' : 'warn'} selected={sel === 'MA-1'} onClick={() => setSel('MA-1')} rotor="pump" running={s.airPlantRunning} />
+            <SBox x={20} y={330} w={190} h={70} label="VAC-1" lines={[s.vacPlantRunning ? 'running' : 'stopped (no supply)', `reservoir ${fmtNum(s.vacReserveKpa)} kPa`]} tone={s.vacPlantRunning ? 'ok' : 'warn'} selected={sel === 'VAC-1'} onClick={() => setSel('VAC-1')} rotor="pump" running={s.vacPlantRunning} />
             <Pipe d="M210 65 H300 M210 155 H300 M300 65 V400" on flow />
             <Pipe d="M210 265 H330 V400" on={s.airReceiverBar > 3} flow={s.airPlantRunning} />
             <Pipe d="M210 365 H360 V400" on={s.vacReserveKpa > 20} flow={s.vacPlantRunning} />

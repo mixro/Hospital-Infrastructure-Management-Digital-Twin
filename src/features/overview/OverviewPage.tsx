@@ -1,4 +1,7 @@
+import { Ban, BedDouble, BedSingle, BellRing, CalendarClock, Percent, Sparkles, UserRound } from 'lucide-react';
 import { useMemo } from 'react';
+import { SubsystemIcon } from '@/ui/icons';
+import type { Subsystem } from '@/domain/types';
 import { Link } from 'react-router-dom';
 import { STAGES } from '@/engine/engine';
 import { allSummaries, hospitalBedTotals } from '@/engine/summary';
@@ -59,14 +62,14 @@ export default function OverviewPage() {
       )}
 
       <section aria-label="Hospital operational KPIs" className="grid grid-cols-[repeat(auto-fit,minmax(155px,1fr))] gap-2">
-        <Kpi label="Configured beds" value={total.configured} sub={`${WARDS.length} wards · ${DEPARTMENTS.length} departments`} source="simulated" />
-        <Kpi label="Occupied" value={total.occupied} tone="sim" />
-        <Kpi label="Available" value={total.available} tone="ok" />
-        <Kpi label="Reserved" value={total.reserved} tone="warn" />
-        <Kpi label="Awaiting cleaning" value={total.cleaning} />
-        <Kpi label="Out of service" value={total.outOfService} tone="crit" />
-        <Kpi label="Bed occupancy" value={`${fmtNum(total.occupancyPct, 1)}%`} sub="occupied ÷ operational" tone={total.occupancyPct > 92 ? 'warn' : 'ok'} source="calculated" />
-        <Kpi label="Operational alerts" value={opAlerts} sub={`${active.length} alarms open in total`} tone={opAlerts ? 'warn' : 'ok'} />
+        <Kpi icon={<BedDouble size={14} aria-hidden />} label="Configured beds" value={total.configured} sub={`${WARDS.length} wards · ${DEPARTMENTS.length} departments`} source="simulated" />
+        <Kpi icon={<UserRound size={14} aria-hidden />} label="Occupied" value={total.occupied} tone="sim" />
+        <Kpi icon={<BedSingle size={14} aria-hidden />} label="Available" value={total.available} tone="ok" />
+        <Kpi icon={<CalendarClock size={14} aria-hidden />} label="Reserved" value={total.reserved} tone="warn" />
+        <Kpi icon={<Sparkles size={14} aria-hidden />} label="Awaiting cleaning" value={total.cleaning} />
+        <Kpi icon={<Ban size={14} aria-hidden />} label="Out of service" value={total.outOfService} tone="crit" />
+        <Kpi icon={<Percent size={14} aria-hidden />} label="Bed occupancy" value={`${fmtNum(total.occupancyPct, 1)}%`} sub="occupied ÷ operational" tone={total.occupancyPct > 92 ? 'warn' : 'ok'} source="calculated" />
+        <Kpi icon={<BellRing size={14} aria-hidden />} label="Operational alerts" value={opAlerts} sub={`${active.length} alarms open in total`} tone={opAlerts ? 'warn' : 'ok'} />
       </section>
 
       <Panel title="Infrastructure status" right="status · active alarms · last update · data source">
@@ -81,7 +84,10 @@ export default function OverviewPage() {
               <li key={x.id}>
                 <Link to={x.route} className={`block rounded-md border border-line border-l-4 bg-panel-2 px-3 py-2 hover:border-acc ${toneBorder[tone]}`}>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-medium">{x.label}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <SubsystemIcon subsystem={(Object.entries(SUBSYSTEM_ROUTE).find(([, r]) => r === x.route)?.[0] ?? 'electrical') as Subsystem} size={14} />
+                      <span className="truncate font-medium">{x.label}</span>
+                    </span>
                     <SourceBadge source="simulated" />
                   </div>
                   <div className={`flex items-center gap-1.5 text-[13px] ${toneText[tone]}`}>
@@ -111,7 +117,8 @@ export default function OverviewPage() {
             <ul className="max-h-[300px] space-y-1 overflow-auto text-[13px]">
               {active.slice(0, 20).map((a) => (
                 <li key={a.id} className="flex items-start gap-2 border-b border-line py-1 last:border-0">
-                  <Pill tone={sevTone[a.severity]}>{a.severity}</Pill>
+                  <SubsystemIcon subsystem={a.subsystem} size={12} />
+                  <Pill tone={sevTone[a.severity]} live={a.severity === 'critical'}>{a.severity}</Pill>
                   <Link to={`${SUBSYSTEM_ROUTE[a.subsystem]}?asset=${a.assetId}`} className="min-w-0 flex-1">
                     <b className="font-mono text-[12.5px]">{a.assetId}</b> {a.title}
                   </Link>

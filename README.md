@@ -106,6 +106,18 @@ src/
 | `/reports` | 12 reports with date range, CSV export and print layout |
 | `/admin` | Demo users and permissions, structure and ward thresholds, simulation parameters, time zone, audit log, system health |
 
+## Visual design and live activity
+
+- **3D model:** exterior view of the building at dusk (curtain wall, slab bands, rooftop plant with
+  chiller fans that turn while chillers run, helipad, signage, entrances, roads, trees, a patrolling
+  ambulance). Window lighting follows the twin: lit on grid, dimmer on generator or UPS, dark with no
+  supply, pulsing red or amber for alarms. X-ray view shows departments, equipment and lift cars.
+- **Live activity:** LIVE / SIM RUN indicator with the latest event in the header, pop-up cards for
+  new alarms, alarm counts on the navigation, a bell that shakes on new critical alarms, icons per
+  subsystem and event type, animated KPI values, turning fans and pumps, gliding lift cars, a
+  spinning ring on running generators and moving water in tanks.
+- All animation is switched off for users who set "reduce motion" in their operating system.
+
 ## Grid-failure simulation stages
 
 1. Normal grid operation

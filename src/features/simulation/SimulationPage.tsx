@@ -46,12 +46,13 @@ function Stepper() {
           <li
             key={s.id}
             aria-current={cur ? 'step' : undefined}
-            className={`rounded-md border px-2.5 py-2 text-[13px] ${blocked ? 'border-crit bg-crit/12' : cur ? 'border-sim bg-sim/12' : done ? 'border-line bg-panel-2' : 'border-line text-mute'}`}
+            className={`relative overflow-hidden rounded-md border px-2.5 py-2 text-[13px] transition-colors ${blocked ? 'crit-glow border-crit bg-crit/12' : cur ? 'border-sim bg-sim/12' : done ? 'border-line bg-panel-2' : 'border-line text-mute'}`}
           >
             <div className={`font-mono text-[11.5px] font-semibold ${blocked ? 'text-crit' : cur ? 'text-sim' : done ? 'text-ok' : 'text-faint'}`}>
               STAGE {s.n}
               {cur ? (blocked ? ' · BLOCKED' : ' · NOW') : done ? ' · DONE' : ''}
             </div>
+            {cur && !blocked && <span className="progress-stripes absolute inset-x-0 bottom-0 h-1 bg-sim" aria-hidden />}
             <div className="leading-tight">{blocked ? rs!.blocked : s.label}</div>
             {at && <div className="font-mono text-[11px] text-faint">{fmtRunClock(at.t)}</div>}
           </li>
