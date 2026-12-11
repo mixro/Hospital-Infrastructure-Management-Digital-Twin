@@ -112,6 +112,14 @@ src/
   chiller fans that turn while chillers run, helipad, signage, entrances, roads, trees, a patrolling
   ambulance). Window lighting follows the twin: lit on grid, dimmer on generator or UPS, dark with no
   supply, pulsing red or amber for alarms. X-ray view shows departments, equipment and lift cars.
+- **Inside view (cut-away floor plans):** every floor as a plan with rooms, the main corridor, the
+  lift core and both stairs, the B1 plant rooms (generator, switchgear, UPS, HVAC, medical gas, water)
+  and all ~520 beds coloured by live status. Every modelled component has a recognisable 3D model
+  (generator sets, transformer, switchboards, UPS with battery racks, chillers, pumps, AHUs, tanks,
+  oxygen VIE and manifold, compressor plant, zone and fire panels, lift motors) placed where it is
+  installed, with its ID label and an alarm beacon. Pick a floor (B1 to roof), or use **Find
+  equipment** to search by ID, name, type or room: the view opens that floor and flies the camera to
+  the component. Links with `?asset=ID` open the same way.
 - **Live activity:** LIVE / SIM RUN indicator with the latest event in the header, pop-up cards for
   new alarms, alarm counts on the navigation, a bell that shakes on new critical alarms, icons per
   subsystem and event type, animated KPI values, turning fans and pumps, gliding lift cars, a

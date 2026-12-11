@@ -1,0 +1,544 @@
+/**
+ * Interior (cut-away) view: floor plans with walls, corridor, cores, plant rooms and beds,
+ * and a recognisable model of every modelled piece of equipment at its real location.
+ * Models are built in plate units inside a group scaled by S, so 1 unit = 1 plate unit.
+ */
+import { Edges, Html } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import * as THREE from 'three';
+import type { BedStatus, Department, Status } from '@/domain/types';
+import type { TwinEngine } from '@/engine/engine';
+import { WARDS } from '@/seed/hospital';
+import { BED_SLOTS, ROOM_LABELS, WALLS, whereIs, type Seg } from './interior';
+import { C, CORE, CORRIDOR, PLATE_D, PLATE_W, S, STAIRS, SUBSYSTEM_MARKERS, toWorld, type AssetPlacement } from './layout3d';
+import { SLAB, reducedMotion, stop, useLabelPortal } from './sceneUtil';
+
+export const WALL_H = 0.28;
+const WALL_T = 0.022;
+
+export const BED_COLORS: Record<BedStatus, string> = {
+  occupied: '#5b9dff',
+  available: '#3fbf7f',
+  reserved: '#c27cf0',
+  cleaning: '#e3a32b',
+  out_of_service: '#6b7280',
+};
+export const BED_LEGEND = [
+  { color: BED_COLORS.occupied, label: 'Bed occupied' },
+  { color: BED_COLORS.available, label: 'Bed available' },
+  { color: BED_COLORS.reserved, label: 'Reserved' },
+  { color: BED_COLORS.cleaning, label: 'Cleaning' },
+  { color: BED_COLORS.out_of_service, label: 'Out of service' },
+];
+
+// Floor plan ---------------------------------------------------------------
+
+function Walls({ segs, y }: { segs: Seg[]; y: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    segs.forEach((s, i) => {
+      const [x1, z1] = toWorld(s.x1, s.z1);
+      const [x2, z2] = toWorld(s.x2, s.z2);
+      const horiz = s.z1 === s.z2;
+      const len = Math.hypot(x2 - x1, z2 - z1) + WALL_T;
+      m.compose(new THREE.Vector3((x1 + x2) / 2, y + SLAB + WALL_H / 2, (z1 + z2) / 2), q, new THREE.Vector3(horiz ? len : WALL_T, 1, horiz ? WALL_T : len));
+      ref.current!.setMatrixAt(i, m);
+    });
+    ref.current!.instanceMatrix.needsUpdate = true;
+    ref.current!.computeBoundingSphere();
+  }, [segs, y]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, segs.length]} raycast={() => null} castShadow receiveShadow>
+      <boxGeometry args={[1, WALL_H, 1]} />
+      <meshStandardMaterial color="#d7dde5" roughness={0.85} />
+    </instancedMesh>
+  );
+}
+
+function FlatRect({ x, z, w, d, y, color, opacity = 1, lift = 0.004 }: { x: number; z: number; w: number; d: number; y: number; color: string; opacity?: number; lift?: number }) {
+  const [cx, cz] = toWorld(x + w / 2, z + d / 2);
+  return (
+    <mesh position={[cx, y + SLAB + lift, cz]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} receiveShadow>
+      <planeGeometry args={[w * S, d * S]} />
+      <meshStandardMaterial color={color} roughness={0.9} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 1} polygonOffset polygonOffsetFactor={-1} />
+    </mesh>
+  );
+}
+
+/** Walls, corridor, cores and room names for one floor. */
+export function FloorPlan({ floorId, y, labels }: { floorId: string; y: number; labels: boolean }) {
+  const portal = useLabelPortal();
+  return (
+    <group>
+      <FlatRect x={0} z={CORRIDOR.z0} w={PLATE_W} d={CORRIDOR.z1 - CORRIDOR.z0} y={y} color="#c9d1db" opacity={0.55} lift={0.016} />
+      <FlatRect x={CORE.x} z={CORE.z} w={CORE.w} d={CORE.d} y={y} color="#475569" lift={0.016} />
+      {STAIRS.map((s, i) => (
+        <group key={i}>
+          <FlatRect x={s.x} z={s.z} w={s.w} d={s.d} y={y} color="#3b4656" lift={0.016} />
+          {Array.from({ length: 7 }, (_, k) => (
+            <FlatRect key={k} x={s.x + 0.6} z={s.z + 0.5 + k * 0.75} w={s.w - 1.2} d={0.12} y={y} color="#94a3b8" lift={0.02} />
+          ))}
+        </group>
+      ))}
+      <Walls segs={WALLS.get(floorId) ?? []} y={y} />
+      {labels &&
+        (ROOM_LABELS.get(floorId) ?? []).map((l) => {
+          const [x, z] = toWorld(l.x, l.z);
+          return (
+            <Html key={l.text} portal={portal} center position={[x, y + SLAB + WALL_H + 0.04, z]} style={{ pointerEvents: 'none' }} zIndexRange={[12, 0]}>
+              <div className={`whitespace-nowrap rounded px-1 text-[10.5px] font-semibold ${l.kind === 'plant' ? 'bg-slate-900/80 text-amber-200' : 'bg-slate-900/70 text-slate-200'}`}>{l.text}</div>
+            </Html>
+          );
+        })}
+    </group>
+  );
+}
+
+/** A department as a tinted floor area; click to select. */
+export function DeptPatch({ d, y, color, text, selected, label, onSelect }: { d: Department; y: number; color: string; text: string; selected: boolean; label: boolean; onSelect: () => void }) {
+  const [hover, setHover] = useState(false);
+  const portal = useLabelPortal();
+  const [x, z] = toWorld(d.plate.x + d.plate.w / 2, d.plate.z + d.plate.d / 2);
+  return (
+    <group position={[x, y + SLAB + 0.008, z]}>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        receiveShadow
+        onClick={(e) => {
+          stop(e);
+          onSelect();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHover(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHover(false);
+          document.body.style.cursor = '';
+        }}
+      >
+        <planeGeometry args={[d.plate.w * S - 0.03, d.plate.d * S - 0.03]} />
+        <meshStandardMaterial
+          color={color}
+          emissive={color}
+          emissiveIntensity={selected ? 0.35 : hover ? 0.2 : 0.06}
+          roughness={0.95}
+          transparent
+          opacity={selected || hover ? 0.7 : 0.45}
+          depthWrite={false}
+        />
+        {(selected || hover) && <Edges color={selected ? '#ffffff' : '#e2e8f0'} lineWidth={selected ? 3 : 1.5} />}
+      </mesh>
+      {(label || hover || selected) && (
+        <Html portal={portal} center position={[0, WALL_H + 0.22, 0]} style={{ pointerEvents: 'none' }} zIndexRange={[20, 0]}>
+          <div
+            className={`whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] leading-tight shadow ${selected ? 'border-white bg-black/85 text-white' : 'border-white/20 bg-black/70 text-white'}`}
+          >
+            <b>{d.id}</b> {d.name}
+            {text !== 'normal' && (
+              <div className="text-[10.5px] font-semibold" style={{ color }}>
+                {text.toUpperCase()}
+              </div>
+            )}
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+/** Every configured bed on a floor, coloured by its live (simulated) status. */
+export function Beds({ floorId, y, twin, v }: { floorId: string; y: number; twin: TwinEngine; v: number }) {
+  const frames = useRef<THREE.InstancedMesh>(null);
+  const covers = useRef<THREE.InstancedMesh>(null);
+  const slots = useMemo(() => WARDS.filter((w) => w.floorId === floorId).flatMap((w) => (BED_SLOTS.get(w.id) ?? []).map((s, i) => ({ ...s, ward: w.id, i }))), [floorId]);
+  useLayoutEffect(() => {
+    if (!frames.current || !covers.current) return;
+    const m = new THREE.Matrix4();
+    slots.forEach((s, i) => {
+      const [x, z] = toWorld(s.x, s.z);
+      m.makeTranslation(x, y + SLAB + 0.03, z);
+      frames.current!.setMatrixAt(i, m);
+      m.makeTranslation(x, y + SLAB + 0.058, z + 0.03);
+      covers.current!.setMatrixAt(i, m);
+    });
+    frames.current.instanceMatrix.needsUpdate = true;
+    covers.current.instanceMatrix.needsUpdate = true;
+    frames.current.computeBoundingSphere();
+    covers.current.computeBoundingSphere();
+  }, [slots, y]);
+  useLayoutEffect(() => {
+    if (!covers.current) return;
+    const col = new THREE.Color();
+    const byWard = new Map<string, ReturnType<TwinEngine['beds']['wardBeds']>>();
+    slots.forEach((s, i) => {
+      if (!byWard.has(s.ward)) byWard.set(s.ward, twin.beds.wardBeds(s.ward));
+      const bed = byWard.get(s.ward)![s.i];
+      col.set(bed ? BED_COLORS[bed.status] : '#334155');
+      covers.current!.setColorAt(i, col);
+    });
+    if (covers.current.instanceColor) covers.current.instanceColor.needsUpdate = true;
+  }, [slots, twin, v]);
+  if (!slots.length) return null;
+  return (
+    <group>
+      <instancedMesh ref={frames} args={[undefined, undefined, slots.length]} raycast={() => null} castShadow>
+        <boxGeometry args={[0.11, 0.05, 0.21]} />
+        <meshStandardMaterial color="#e8edf2" roughness={0.6} />
+      </instancedMesh>
+      <instancedMesh ref={covers} args={[undefined, undefined, slots.length]} raycast={() => null}>
+        <boxGeometry args={[0.116, 0.012, 0.13]} />
+        <meshStandardMaterial roughness={0.8} />
+      </instancedMesh>
+    </group>
+  );
+}
+
+// Equipment models ---------------------------------------------------------
+
+const DARK = '#2a313b';
+const METAL = '#9aa5b1';
+const STEEL = '#c6cdd5';
+
+type V3 = [number, number, number];
+function Box({ p, s, c, m = 0.3, r = 0.55 }: { p: V3; s: V3; c: string; m?: number; r?: number }) {
+  return (
+    <mesh position={p} castShadow receiveShadow>
+      <boxGeometry args={s} />
+      <meshStandardMaterial color={c} metalness={m} roughness={r} />
+    </mesh>
+  );
+}
+function Cyl({ p, r, h, c, rot, m = 0.4, seg = 20 }: { p: V3; r: number; h: number; c: string; rot?: V3; m?: number; seg?: number }) {
+  return (
+    <mesh position={p} rotation={rot} castShadow receiveShadow>
+      <cylinderGeometry args={[r, r, h, seg]} />
+      <meshStandardMaterial color={c} metalness={m} roughness={0.45} />
+    </mesh>
+  );
+}
+const ALONG_X: V3 = [0, 0, Math.PI / 2];
+
+function cabinet(c: string, w: number, panels: number, h = 2.2, d = 0.8): ReactNode {
+  return (
+    <>
+      <Box p={[0, 0.06, 0]} s={[w, 0.12, d]} c={DARK} />
+      <Box p={[0, 0.12 + h / 2, 0]} s={[w, h, d]} c={c} m={0.2} />
+      {Array.from({ length: panels - 1 }, (_, i) => (
+        <Box key={i} p={[-w / 2 + (w / panels) * (i + 1), 0.12 + h / 2, d / 2 + 0.01]} s={[0.04, h - 0.1, 0.02]} c={DARK} />
+      ))}
+      {Array.from({ length: panels }, (_, i) => (
+        <Box key={`h${i}`} p={[-w / 2 + (w / panels) * (i + 0.5), 0.12 + h * 0.72, d / 2 + 0.02]} s={[Math.min(0.5, w / panels - 0.2), 0.22, 0.02]} c="#1b2430" m={0.6} r={0.2} />
+      ))}
+    </>
+  );
+}
+
+interface Model {
+  node: ReactNode;
+  /** Footprint radius and height, for the selection ring and beacon. */
+  r: number;
+  h: number;
+}
+
+function modelFor(p: AssetPlacement, c: string): Model {
+  const t = p.asset.type.toLowerCase();
+  if (t.includes('generator'))
+    return {
+      r: 2.6,
+      h: 2.9,
+      node: (
+        <>
+          <Box p={[0, 0.15, 0]} s={[4.6, 0.3, 2]} c={DARK} />
+          <Box p={[-0.45, 1.1, 0]} s={[3.4, 1.6, 1.8]} c={c} m={0.25} />
+          <Box p={[1.7, 1.15, 0]} s={[0.8, 1.7, 1.8]} c={METAL} />
+          <Box p={[2.11, 1.15, 0]} s={[0.04, 1.3, 1.5]} c={DARK} />
+          <Cyl p={[-1.3, 2.35, 0.4]} r={0.15} h={1.1} c={STEEL} />
+          <Box p={[-0.45, 1.3, 0.91]} s={[2.6, 0.06, 0.02]} c={DARK} />
+        </>
+      ),
+    };
+  if (t.includes('transformer'))
+    return {
+      r: 1.6,
+      h: 2.6,
+      node: (
+        <>
+          <Box p={[0, 0.08, 0]} s={[2, 0.15, 1.5]} c={DARK} />
+          <Box p={[0, 1.05, 0]} s={[1.7, 1.8, 1.1]} c={c} m={0.3} />
+          {[-0.6, -0.3, 0, 0.3, 0.6].flatMap((x) => [<Box key={`a${x}`} p={[x, 1, 0.75]} s={[0.07, 1.4, 0.4]} c={METAL} />, <Box key={`b${x}`} p={[x, 1, -0.75]} s={[0.07, 1.4, 0.4]} c={METAL} />])}
+          {[-0.5, 0, 0.5].map((x) => (
+            <Cyl key={x} p={[x, 2.2, 0]} r={0.09} h={0.5} c="#d9c7a5" m={0.1} />
+          ))}
+        </>
+      ),
+    };
+  if (t.includes('switchboard')) return { r: 2.4, h: 2.5, node: cabinet(c, 4.2, 5) };
+  if (t.includes('transfer switch')) return { r: 1.1, h: 2.5, node: cabinet(c, 1.6, 2) };
+  if (t.includes('distribution board') || t.includes('bus section')) return { r: 0.9, h: 2.4, node: cabinet(c, 1.3, 1, 2) };
+  if (t.includes('utility incomer'))
+    return {
+      r: 1.1,
+      h: 2.5,
+      node: (
+        <>
+          {cabinet(c, 1.6, 1)}
+          <Box p={[0, 1.2, 0.42]} s={[1.2, 0.12, 0.02]} c="#f5c542" m={0} />
+        </>
+      ),
+    };
+  if (t.includes('ups'))
+    return {
+      r: 1.8,
+      h: 2.5,
+      node: (
+        <>
+          {cabinet(c, 1.8, 2)}
+          {[-0.5, 0.5].map((x) => (
+            <group key={x} position={[x * 1.9, 0, 1.5]}>
+              <Box p={[0, 0.75, 0]} s={[1.6, 1.5, 0.55]} c={METAL} />
+              {[0.35, 0.7, 1.05, 1.4].map((yy) => (
+                <Box key={yy} p={[0, yy, 0.29]} s={[1.5, 0.22, 0.02]} c="#20262e" />
+              ))}
+            </group>
+          ))}
+        </>
+      ),
+    };
+  if (t.includes('chiller'))
+    return {
+      r: 2.6,
+      h: 2.2,
+      node: (
+        <>
+          <Box p={[0, 0.12, 0]} s={[4.4, 0.25, 1.8]} c={DARK} />
+          <Cyl p={[0, 0.75, -0.42]} r={0.48} h={3.8} c={c} rot={ALONG_X} />
+          <Cyl p={[0, 0.75, 0.45]} r={0.48} h={3.8} c={METAL} rot={ALONG_X} />
+          <Box p={[-0.4, 1.55, 0]} s={[1.3, 0.6, 0.9]} c={STEEL} />
+          <Box p={[2.25, 0.85, 0]} s={[0.3, 1.4, 0.9]} c={DARK} />
+        </>
+      ),
+    };
+  if (t.includes('pump'))
+    return {
+      r: 1.2,
+      h: 1.6,
+      node: (
+        <>
+          <Box p={[0, 0.1, 0]} s={[1.9, 0.2, 0.9]} c={DARK} />
+          <Cyl p={[-0.35, 0.55, 0]} r={0.34} h={1} c={c} rot={ALONG_X} />
+          <Cyl p={[0.55, 0.55, 0]} r={0.42} h={0.36} c={METAL} rot={ALONG_X} />
+          <Cyl p={[0.55, 1.15, 0]} r={0.12} h={0.9} c={STEEL} />
+        </>
+      ),
+    };
+  if (t.includes('air handling'))
+    return {
+      r: 2.8,
+      h: 2.6,
+      node: (
+        <>
+          <Box p={[0, 0.08, 0]} s={[5.2, 0.15, 1.9]} c={DARK} />
+          <Box p={[0, 0.95, 0]} s={[5, 1.6, 1.8]} c={c} m={0.25} />
+          {[-1.25, 0, 1.25].map((x) => (
+            <Box key={x} p={[x, 0.95, 0.91]} s={[0.04, 1.5, 0.02]} c={DARK} />
+          ))}
+          <Box p={[1.8, 2.15, 0]} s={[1.1, 0.8, 1.1]} c={METAL} />
+          <Box p={[-1.8, 2.05, 0]} s={[0.9, 0.6, 0.9]} c={METAL} />
+        </>
+      ),
+    };
+  if (t.includes('tank')) {
+    const big = p.asset.locationId === 'RM-ROOF';
+    const r = big ? 3.6 : 2.3;
+    const h = big ? 6 : 2.6;
+    return {
+      r: r + 0.3,
+      h: h + 0.3,
+      node: (
+        <>
+          <Cyl p={[0, h / 2, 0]} r={r} h={h} c={c} m={0.2} seg={32} />
+          <Cyl p={[0, h + 0.05, 0]} r={r * 0.96} h={0.1} c={DARK} seg={32} />
+          <Box p={[r + 0.05, h / 2, 0]} s={[0.08, h, 0.4]} c={STEEL} />
+        </>
+      ),
+    };
+  }
+  if (t.includes('evaporator'))
+    return {
+      r: 1.9,
+      h: 4,
+      node: (
+        <>
+          {[0, 1, 2].map((i) => {
+            const a = (i / 3) * Math.PI * 2;
+            return <Cyl key={i} p={[Math.cos(a) * 0.55, 0.3, Math.sin(a) * 0.55]} r={0.06} h={0.6} c={DARK} />;
+          })}
+          <Cyl p={[0, 2.1, 0]} r={0.75} h={3.2} c="#eef1f4" m={0.15} seg={28} />
+          <Cyl p={[0, 2.4, 0]} r={0.77} h={0.25} c={c} />
+          {[-0.35, 0, 0.35].map((z) => (
+            <Box key={z} p={[1.45, 1.1, z]} s={[0.25, 2, 0.25]} c={STEEL} />
+          ))}
+        </>
+      ),
+    };
+  if (t.includes('manifold'))
+    return {
+      r: 1.8,
+      h: 2,
+      node: (
+        <>
+          <Box p={[0, 0.05, 0]} s={[3.2, 0.1, 0.9]} c={DARK} />
+          {[-0.2, 0.2].flatMap((z) => [-1.2, -0.6, 0, 0.6, 1.2].map((x) => <Cyl key={`${x}${z}`} p={[x, 0.85, z]} r={0.16} h={1.5} c={c} />))}
+          <Cyl p={[0, 1.7, 0]} r={0.07} h={3} c={STEEL} rot={ALONG_X} />
+        </>
+      ),
+    };
+  if (t.includes('compressor') || t.includes('vacuum'))
+    return {
+      r: 1.8,
+      h: 2.2,
+      node: (
+        <>
+          <Box p={[0, 0.12, 0]} s={[3, 0.25, 1.6]} c={DARK} />
+          <Box p={[-0.6, 0.75, 0]} s={[1.3, 1, 1.1]} c={c} m={0.2} />
+          <Cyl p={[0.9, 1.15, 0]} r={0.45} h={1.8} c={METAL} />
+          <Cyl p={[-0.6, 1.4, 0]} r={0.12} h={0.4} c={STEEL} />
+        </>
+      ),
+    };
+  if (t.includes('treatment'))
+    return {
+      r: 1.9,
+      h: 2,
+      node: (
+        <>
+          <Box p={[0, 0.1, 0]} s={[3.4, 0.2, 1.4]} c={DARK} />
+          <Cyl p={[-1, 1, 0]} r={0.4} h={1.6} c={c} />
+          <Cyl p={[-0.1, 1, 0]} r={0.4} h={1.6} c={c} />
+          <Cyl p={[1, 0.7, 0]} r={0.16} h={1.4} c={STEEL} rot={ALONG_X} />
+        </>
+      ),
+    };
+  if (t.includes('mains connection'))
+    return {
+      r: 1.2,
+      h: 1.2,
+      node: (
+        <>
+          <Cyl p={[0, 0.5, 0]} r={0.16} h={2.2} c={STEEL} rot={ALONG_X} />
+          <Box p={[0, 0.55, 0]} s={[0.6, 0.6, 0.45]} c={c} />
+          <Cyl p={[0.6, 0.85, 0]} r={0.05} h={0.5} c={DARK} />
+        </>
+      ),
+    };
+  if (t.includes('lift'))
+    return {
+      r: 1,
+      h: 1.6,
+      node: (
+        <>
+          <Box p={[0, 0.1, 0]} s={[1.5, 0.2, 1.3]} c={DARK} />
+          <Box p={[-0.2, 0.6, 0]} s={[0.8, 0.8, 0.8]} c={c} />
+          <Cyl p={[0.45, 0.65, 0]} r={0.35} h={0.25} c={METAL} rot={ALONG_X} />
+        </>
+      ),
+    };
+  // Wall-mounted panels: zone valve / alarm panels, fire panels, water zone meters.
+  return {
+    r: 0.9,
+    h: 2.6,
+    node: (
+      <>
+        <Box p={[0, 1.7, 0]} s={[1.2, 1.3, 0.3]} c={c} m={0.2} />
+        <Box p={[0, 1.85, 0.16]} s={[0.8, 0.45, 0.02]} c="#0f1720" m={0.6} r={0.2} />
+        <Box p={[0, 1.35, 0.16]} s={[0.8, 0.1, 0.02]} c={STEEL} />
+      </>
+    ),
+  };
+}
+
+/** One piece of equipment at its placement: model, alarm beacon, selection ring and label. */
+export function Equipment({ pl, y, status, selected, showLabel, onSelect }: { pl: AssetPlacement; y: number; status: Status; selected: boolean; showLabel: boolean; onSelect: () => void }) {
+  const [hover, setHover] = useState(false);
+  const portal = useLabelPortal();
+  const color = SUBSYSTEM_MARKERS.find((m) => m.id === pl.asset.subsystem)?.color ?? '#e2e8f0';
+  const model = useMemo(() => modelFor(pl, color), [pl, color]);
+  const [x, z] = toWorld(pl.x, pl.z);
+  const alarm = status === 'critical' ? C.critical : status === 'warning' ? C.warning : null;
+  const beacon = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (beacon.current && !reducedMotion) {
+      beacon.current.rotation.y = t * 2;
+      beacon.current.position.y = model.h + 0.7 + Math.sin(t * 3) * 0.2;
+    }
+    if (ring.current && !reducedMotion) ring.current.scale.setScalar(1 + 0.08 * Math.sin(t * 4));
+  });
+  return (
+    <group position={[x, y + SLAB + 0.001, z]}>
+      <group
+        scale={S}
+        onClick={(e) => {
+          stop(e);
+          onSelect();
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHover(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHover(false);
+          document.body.style.cursor = '';
+        }}
+      >
+        {model.node}
+        {(selected || hover) && (
+          <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} raycast={() => null}>
+            <ringGeometry args={[model.r + 0.25, model.r + 0.55, 40]} />
+            <meshBasicMaterial color={selected ? '#ffffff' : '#93c5fd'} transparent opacity={0.9} toneMapped={false} />
+          </mesh>
+        )}
+        {alarm && (
+          <mesh ref={beacon} position={[0, model.h + 0.7, 0]} raycast={() => null}>
+            <octahedronGeometry args={[0.55]} />
+            <meshStandardMaterial color={alarm} emissive={alarm} emissiveIntensity={1.6} toneMapped={false} />
+          </mesh>
+        )}
+      </group>
+      {(showLabel || selected || hover) && (
+        <Html portal={portal} center position={[0, model.h * S + (alarm ? 0.22 : 0.1), 0]} style={{ pointerEvents: 'none' }} zIndexRange={[30, 0]}>
+          <div
+            className={`whitespace-nowrap rounded border px-1 py-px text-[10.5px] leading-tight shadow ${selected ? 'bg-black/90 text-white' : 'bg-black/75 text-white'}`}
+            style={{ borderColor: selected ? '#fff' : color }}
+          >
+            <span className="font-mono font-semibold">{pl.asset.id}</span>
+            {alarm && <span style={{ color: alarm }}> · {status.toUpperCase()}</span>}
+            {(selected || hover) && (
+              <span className="block text-[10px] text-slate-300">
+                {pl.asset.name} · {whereIs(pl)}
+              </span>
+            )}
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+/** Plate outline used when a floor is shown as a plan: a lighter finish than the structural slab. */
+export function PlanFinish({ y }: { y: number }) {
+  const [cx, cz] = toWorld(PLATE_W / 2, PLATE_D / 2);
+  return (
+    <mesh position={[cx, y + SLAB + 0.002, cz]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} receiveShadow>
+      <planeGeometry args={[PLATE_W * S, PLATE_D * S]} />
+      <meshStandardMaterial color="#59667a" roughness={0.95} />
+    </mesh>
+  );
+}

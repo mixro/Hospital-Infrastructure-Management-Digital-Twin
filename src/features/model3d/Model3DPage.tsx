@@ -1,5 +1,5 @@
-import { Building2, Layers, Orbit, RotateCcw, ScanEye, Tag } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { Building2, DoorOpen, Layers, LocateFixed, Orbit, RotateCcw, ScanEye, Search, Tag } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { WARDS, deptById, floorById } from '@/seed/hospital';
 import { assetById } from '@/seed/assets';
@@ -7,8 +7,14 @@ import { useTwin } from '@/store/twinStore';
 import { Btn, Empty, ErrorBoundary, PageHeader, Panel, Pill, SimBadge, statusTone } from '@/ui';
 import AssetDetail from '../assets/AssetDetail';
 import { SUBSYSTEM_ROUTE } from '../alarms/AlarmsPage';
+import { getModel } from '@/engine/subsystems';
+import type { LiftModel } from '@/engine/subsystems/lifts';
+import type { TwinEngine } from '@/engine/engine';
+import { SubsystemIcon } from '@/ui/icons';
 import Building, { webglAvailable, type BuildingHandle, type Selection, type ViewMode } from './Building';
-import { DEPARTMENTS, FLOORS, LEGEND, OVERLAYS, SUBSYSTEM_MARKERS, departmentStates, deptOccupancy, overlayColor, type Overlay } from './layout3d';
+import { BED_LEGEND } from './Interior';
+import { floorIdOfLevel, whereIs } from './interior';
+import { DEPARTMENTS, FLOORS, LEGEND, OVERLAYS, PLACEMENTS, SUBSYSTEM_MARKERS, assetStatus, departmentStates, deptOccupancy, overlayColor, placementById, type Overlay } from './layout3d';
 
 const EXTERIOR_LEGEND = [
   { color: '#ffe6bd', label: 'Lit: normal supply' },
@@ -24,9 +30,27 @@ const MARKER_DEFAULTS: Record<string, boolean> = {
   hvac: true,
   medical_gas: true,
   water: true,
-  fire: false,
+  fire: true,
   lifts: true,
+  beds: true,
 };
+const FLOOR_TABS = [{ id: '', label: 'All' }, ...FLOORS.map((f) => ({ id: f.id, label: f.id })), { id: 'RF', label: 'Roof' }];
+const MODES = [
+  ['exterior', 'Exterior', Building2],
+  ['xray', 'X-ray', ScanEye],
+  ['interior', 'Inside', DoorOpen],
+] as const;
+
+/** The floor to show for an asset: lifts go to the floor their car is on now. */
+function floorOfAsset(twin: TwinEngine, id: string): string | null {
+  const pl = placementById.get(id);
+  if (!pl) return null;
+  if (pl.asset.subsystem === 'lifts') {
+    const car = getModel<LiftModel>(twin.subsystems, 'lifts').lifts.find((l) => l.id === id);
+    return floorIdOfLevel(Math.round(car?.pos ?? 0));
+  }
+  return floorIdOfLevel(pl.level);
+}
 
 function useSelection(): [Selection, (s: Selection) => void] {
   const [p, setP] = useSearchParams();
@@ -49,15 +73,20 @@ export default function Model3DPage() {
   const { twin, v } = useTwin();
   const [sel, setSel] = useSelection();
   const [overlay, setOverlay] = useState<Overlay>('status');
-  const [mode, setMode] = useState<ViewMode>(() => (sel?.kind === 'asset' ? 'xray' : 'exterior'));
+  const [mode, setMode] = useState<ViewMode>(() => (sel?.kind === 'asset' ? 'interior' : 'exterior'));
   const [exploded, setExploded] = useState(false);
   const [autoRotate, setAutoRotate] = useState(false);
   const [labels, setLabels] = useState(true);
   const [visible, setVisible] = useState<Record<string, boolean>>(ALL_FLOORS);
   const [markers, setMarkers] = useState<Record<string, boolean>>(MARKER_DEFAULTS);
   const selFloor = sel?.kind === 'dept' ? (deptById.get(sel.id)?.floorId ?? null) : null;
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | null>(() => (sel?.kind === 'asset' ? floorOfAsset(twin, sel.id) : null));
   const building = useRef<BuildingHandle>(null);
+  const initialAsset = useRef(sel?.kind === 'asset' ? sel.id : null);
+  useEffect(() => {
+    // Links from alarms and the asset register (?asset=) open inside, flown to the equipment.
+    if (initialAsset.current) building.current?.flyTo({ asset: initialAsset.current });
+  }, []);
   const gl = useMemo(() => webglAvailable(), []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const states = useMemo(() => departmentStates(twin), [twin, v]);
@@ -66,12 +95,35 @@ export default function Model3DPage() {
   const select = (s: Selection) => {
     setSel(s);
   };
+  const changeMode = (m: ViewMode) => {
+    setMode(m);
+    if (m === 'interior' && !focus && !exploded) {
+      setExploded(true);
+      building.current?.refly();
+    }
+  };
+  const changeFocus = (f: string | null) => {
+    setFocus(f);
+    if (mode === 'interior') building.current?.flyTo(f ? { floor: f } : {});
+  };
+  const toggleExploded = () => {
+    setExploded((x) => !x);
+    building.current?.refly();
+  };
+  /** Finder: open the asset inside, on its floor, and fly the camera to it. */
+  const locate = (id: string) => {
+    setSel({ kind: 'asset', id });
+    setMode('interior');
+    setFocus(floorOfAsset(twin, id));
+    building.current?.flyTo({ asset: id });
+  };
+  const inside = mode === 'interior';
 
   return (
     <div className="space-y-3">
       <PageHeader
         title="3D hospital model"
-        sub="Schematic, not architectural: floors and departments are simplified blocks keyed to the same IDs as alarms, diagrams and the asset register. Colours follow live simulated status; every state is also written in text."
+        sub="Schematic, not architectural. Go Inside for cut-away floor plans with rooms, beds and every modelled component where it is installed; everything is keyed to the same IDs as alarms, diagrams and the asset register. Colours follow live simulated status; every state is also written in text."
         right={<SimBadge />}
       />
       <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -81,23 +133,18 @@ export default function Model3DPage() {
           right={
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="flex overflow-hidden rounded-md border border-line-2" role="group" aria-label="View">
-                {(
-                  [
-                    ['exterior', 'Exterior', <Building2 key="e" size={14} aria-hidden />],
-                    ['xray', 'X-ray', <ScanEye key="x" size={14} aria-hidden />],
-                  ] as const
-                ).map(([id, label, icon]) => (
+                {MODES.map(([id, label, Icon]) => (
                   <button
                     key={id}
                     aria-pressed={mode === id}
-                    onClick={() => setMode(id)}
+                    onClick={() => changeMode(id)}
                     className={`flex min-h-8 items-center gap-1 px-2.5 text-[12.5px] ${mode === id ? 'bg-acc text-white' : 'bg-panel-2 text-mute hover:text-ink'}`}
                   >
-                    {icon} {label}
+                    <Icon size={14} aria-hidden /> {label}
                   </button>
                 ))}
               </div>
-              {mode === 'xray' && (
+              {mode !== 'exterior' && (
                 <label className="flex items-center gap-1 text-[12.5px] text-mute">
                   Colour by
                   <select className="min-h-8 rounded-md border border-line bg-panel-2 px-1.5 text-[12.5px] text-ink" value={overlay} onChange={(e) => setOverlay(e.target.value as Overlay)}>
@@ -109,10 +156,10 @@ export default function Model3DPage() {
                   </select>
                 </label>
               )}
-              <Btn small onClick={() => setExploded((x) => !x)} pressed={exploded}>
+              <Btn small onClick={toggleExploded} pressed={exploded}>
                 <Layers size={14} aria-hidden /> Exploded
               </Btn>
-              {mode === 'xray' && (
+              {mode !== 'exterior' && (
                 <Btn small onClick={() => setLabels((x) => !x)} pressed={labels}>
                   <Tag size={14} aria-hidden /> Labels
                 </Btn>
@@ -154,9 +201,40 @@ export default function Model3DPage() {
             <div className="pointer-events-none absolute left-2 top-2 rounded bg-black/60 px-2 py-1 text-[11.5px] text-white">
               {mode === 'exterior'
                 ? 'Window lighting follows live power and alarms · click the building for a department'
-                : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
+                : inside
+                  ? 'Cut-away plans · pick a floor, or find equipment in the side panel · click rooms or equipment'
+                  : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
             </div>
-            <div className="absolute bottom-2 left-2 flex flex-wrap gap-x-3 gap-y-1 rounded bg-black/65 px-2 py-1 text-[11.5px] text-white">
+            {inside && (
+              <div className="absolute right-2 top-2 flex overflow-hidden rounded-md border border-white/15 bg-black/60 text-[12px] text-white" role="group" aria-label="Show floor">
+                {FLOOR_TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    aria-pressed={(focus ?? '') === t.id}
+                    onClick={() => changeFocus(t.id || null)}
+                    className={`min-h-7 px-2 ${(focus ?? '') === t.id ? 'bg-acc font-semibold' : 'hover:bg-white/10'}`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="absolute bottom-2 left-2 flex max-w-[calc(100%-9rem)] flex-wrap gap-x-3 gap-y-1 rounded bg-black/65 px-2 py-1 text-[11.5px] text-white">
+              {inside &&
+                SUBSYSTEM_MARKERS.map((m) => (
+                  <span key={m.id} className="flex items-center gap-1">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />
+                    {m.label} equipment
+                  </span>
+                ))}
+              {inside &&
+                markers.beds &&
+                BED_LEGEND.map((l) => (
+                  <span key={l.label} className="flex items-center gap-1">
+                    <span className="inline-block h-2 w-3 rounded-[2px]" style={{ background: l.color }} />
+                    {l.label}
+                  </span>
+                ))}
               {(mode === 'exterior' ? EXTERIOR_LEGEND : LEGEND[overlay]).map((l) => (
                 <span key={l.label} className="flex items-center gap-1">
                   <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: l.color }} />
@@ -182,8 +260,9 @@ export default function Model3DPage() {
             </fieldset>
             <label className="flex items-center gap-1">
               <span className="text-mute">Focus</span>
-              <select className="min-h-8 rounded-md border border-line bg-panel-2 px-1.5" value={focus ?? ''} onChange={(e) => setFocus(e.target.value || null)}>
+              <select className="min-h-8 rounded-md border border-line bg-panel-2 px-1.5" value={focus ?? ''} onChange={(e) => changeFocus(e.target.value || null)}>
                 <option value="">None</option>
+                <option value="RF">Roof</option>
                 {[...FLOORS].reverse().map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name}
@@ -192,14 +271,14 @@ export default function Model3DPage() {
               </select>
             </label>
             {mode === 'exterior' ? (
-              <button className="text-acc underline-offset-2 hover:underline" onClick={() => setMode('xray')}>
-                Switch to X-ray to see equipment and lift cars
+              <button className="text-acc underline-offset-2 hover:underline" onClick={() => changeMode('interior')}>
+                Go inside to see rooms, beds and where every piece of equipment is
               </button>
             ) : (
               <fieldset className="flex flex-wrap items-center gap-2">
                 <legend className="sr-only">Equipment markers</legend>
                 <span className="text-mute">Equipment</span>
-                {[...SUBSYSTEM_MARKERS, { id: 'lifts', label: 'Lifts', color: '#e2e8f0' }].map((m) => (
+                {[...SUBSYSTEM_MARKERS, { id: 'lifts', label: 'Lifts', color: '#e2e8f0' }, ...(inside ? [{ id: 'beds', label: 'Beds', color: '#5b9dff' }] : [])].map((m) => (
                   <label key={m.id} className="flex items-center gap-1">
                     <input type="checkbox" checked={!!markers[m.id]} onChange={(e) => setMarkers({ ...markers, [m.id]: e.target.checked })} />
                     <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m.color }} aria-hidden />
@@ -211,6 +290,7 @@ export default function Model3DPage() {
           </div>
         </Panel>
         <div className="space-y-3">
+          <EquipmentFinder twin={twin} selected={sel?.kind === 'asset' ? sel.id : null} onLocate={locate} />
           <Panel title={sel?.kind === 'asset' ? 'Selected equipment' : 'Selected department'}>
             {!sel ? (
               <Empty>Click a department block or an equipment marker. Selection is kept in the page address, so links from alarms land here.</Empty>
@@ -378,5 +458,66 @@ function DeptDetail({ id, onFocus }: { id: string; onFocus: () => void }) {
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Search every modelled component and fly to where it physically sits. */
+function EquipmentFinder({ twin, selected, onLocate }: { twin: TwinEngine; selected: string | null; onLocate: (id: string) => void }) {
+  const [q, setQ] = useState('');
+  const term = q.trim().toLowerCase();
+  const hits = PLACEMENTS.filter((p) => !term || `${p.asset.id} ${p.asset.name} ${p.asset.type} ${whereIs(p)}`.toLowerCase().includes(term));
+  const groups = new Map<string, typeof hits>();
+  for (const p of hits) {
+    const fl = floorIdOfLevel(p.level);
+    const k = fl === 'RF' ? 'Roof' : `${fl} · ${FLOORS.find((f) => f.id === fl)?.name ?? ''}`;
+    groups.set(k, [...(groups.get(k) ?? []), p]);
+  }
+  const order = ['Roof', ...[...FLOORS].reverse().map((f) => `${f.id} · ${f.name}`)];
+  return (
+    <Panel title="Find equipment" right={`${hits.length} of ${PLACEMENTS.length}`}>
+      <label className="relative block">
+        <span className="sr-only">Search equipment by ID, name, type or location</span>
+        <Search size={14} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-mute" aria-hidden />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="ID, name, type or room (e.g. GEN, chiller, ICU)"
+          className="min-h-8 w-full rounded-md border border-line bg-panel-2 pl-7 pr-2 text-[13px] text-ink placeholder:text-mute"
+        />
+      </label>
+      <div className="mt-2 max-h-[340px] space-y-2 overflow-y-auto pr-1">
+        {hits.length === 0 && <Empty>No equipment matches “{q}”.</Empty>}
+        {order
+          .filter((k) => groups.has(k))
+          .map((k) => (
+            <div key={k}>
+              <div className="sticky top-0 bg-panel py-0.5 text-[11.5px] font-semibold uppercase tracking-wide text-mute">{k}</div>
+              <ul className="space-y-0.5">
+                {groups.get(k)!.map((p) => {
+                  const st = assetStatus(twin, p.asset.id);
+                  return (
+                    <li key={p.asset.id}>
+                      <button
+                        onClick={() => onLocate(p.asset.id)}
+                        className={`group flex w-full items-center gap-2 rounded px-1 py-1 text-left hover:bg-panel-2 ${selected === p.asset.id ? 'bg-panel-2 ring-1 ring-acc' : ''}`}
+                        title={`Show ${p.asset.id} in the 3D model`}
+                      >
+                        <SubsystemIcon subsystem={p.asset.subsystem} size={14} chip />
+                        <span className="min-w-0 flex-1">
+                          <span className="font-mono text-[12.5px] font-semibold">{p.asset.id}</span> <span className="text-[12.5px]">{p.asset.name}</span>
+                          <span className="block truncate text-[11.5px] text-mute">{whereIs(p)}</span>
+                        </span>
+                        {st !== 'normal' && <Pill tone={statusTone[st]}>{st}</Pill>}
+                        <LocateFixed size={14} className="shrink-0 text-mute group-hover:text-acc" aria-hidden />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+      </div>
+    </Panel>
   );
 }

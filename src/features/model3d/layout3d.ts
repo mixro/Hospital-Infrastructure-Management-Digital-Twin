@@ -20,14 +20,71 @@ export const floorY = (level: number, exploded: boolean) => (level + 1) * (explo
 
 /** Plant rooms are not departments, so their footprint is defined here (B1 plant area, roof). */
 export const ROOM_PLATE: Record<string, { x: number; z: number; w: number; d: number }> = {
-  'RM-GEN': { x: 3, z: 3, w: 24, d: 20 },
-  'RM-SWG': { x: 29, z: 3, w: 20, d: 20 },
-  'RM-UPS': { x: 51, z: 3, w: 17, d: 20 },
-  'RM-HVAC': { x: 3, z: 26, w: 24, d: 12 },
-  'RM-MGAS': { x: 29, z: 26, w: 39, d: 12 },
-  'RM-WTR': { x: 3, z: 41, w: 65, d: 17 },
-  'RM-ROOF': { x: 30, z: 18, w: 45, d: 24 },
+  'RM-GEN': { x: 3, z: 3, w: 24, d: 15 },
+  'RM-SWG': { x: 29, z: 3, w: 20, d: 15 },
+  'RM-UPS': { x: 51, z: 3, w: 17, d: 15 },
+  'RM-HVAC': { x: 3, z: 35, w: 24, d: 10 },
+  'RM-MGAS': { x: 29, z: 35, w: 20, d: 10 },
+  'RM-WTR': { x: 3, z: 47, w: 65, d: 11 },
+  'RM-ROOF': { x: 40, z: 18, w: 34, d: 24 },
 };
+
+/** Building cores shared by every floor: lifts north of the corridor, a stair at each end. */
+export const CORRIDOR = { z0: 27, z1: 33 };
+export const CORE = { x: 44, z: 20, w: 20, d: 7 };
+export const STAIRS = [
+  { x: 2, z: 21, w: 6, d: 6 },
+  { x: 92, z: 21, w: 6, d: 6 },
+];
+export function LIFT_X(i: number) {
+  return CORE.x + (CORE.w / 6) * (i + 0.5);
+}
+
+/** Where each asset physically sits on its floor plate (plant room, department corridor wall, riser...), in plate units. */
+export const SPOT: Record<string, { x: number; z: number }> = {
+  // B1 generator room
+  'GEN-1': { x: 9, z: 7 },
+  'GEN-2': { x: 9, z: 13.5 },
+  'GEN-BUS': { x: 21, z: 10 },
+  // B1 transformer & switchgear room
+  GRID: { x: 31, z: 5 },
+  'TX-1': { x: 34, z: 10 },
+  MLVS: { x: 42, z: 6 },
+  'ATS-1': { x: 40, z: 13 },
+  'ESS-DB': { x: 44, z: 13 },
+  'NE-DB': { x: 47, z: 9 },
+  // B1 UPS & battery room
+  'UPS-1': { x: 55, z: 7 },
+  'UPS-2': { x: 60, z: 7 },
+  'CR-DB-1': { x: 65.5, z: 6 },
+  'CR-DB-2': { x: 65.5, z: 12 },
+  // B1 HVAC plant room
+  'CH-1': { x: 9, z: 38 },
+  'CH-2': { x: 9, z: 42.5 },
+  'CHWP-1': { x: 18, z: 38.5 },
+  'CHWP-2': { x: 22, z: 38.5 },
+  // B1 medical gas plant room
+  'MA-1': { x: 33, z: 38.5 },
+  'VAC-1': { x: 33, z: 42.5 },
+  'O2-MAN': { x: 40.5, z: 38 },
+  'O2-VIE': { x: 45.5, z: 41.5 },
+  // B1 water plant room
+  'WM-1': { x: 6, z: 50 },
+  'TK-1': { x: 12.5, z: 52.5 },
+  'TP-1': { x: 20, z: 50 },
+  'TP-2': { x: 24, z: 50 },
+  'BP-1': { x: 28, z: 50 },
+  'UV-1': { x: 35, z: 51 },
+  'FP-1': { x: 44, z: 50 },
+  'FP-J': { x: 48, z: 50 },
+  // Roof
+  'TK-2': { x: 41, z: 46 },
+  'FACP-1': { x: 40, z: 32.5 },
+  ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`LIFT-${i + 1}`, { x: LIFT_X(i), z: CORE.z + CORE.d / 2 }])),
+};
+/** Plate x of the water riser and fire zone panels on each floor's corridor wall. */
+const WZ_X = 88.5;
+const FZ_X = 11;
 
 export function levelOfLocation(loc: string): number {
   const room = roomById.get(loc);
@@ -56,6 +113,8 @@ export function placeAssets(assets: Asset[] = ASSETS): AssetPlacement[] {
   };
   return assets.map((asset) => {
     const level = levelOfLocation(asset.locationId);
+    const spot = SPOT[asset.id] ?? floorSpot(asset);
+    if (spot) return { asset, level, ...spot };
     if (asset.plate) return { asset, level, ...asset.plate };
     const room = ROOM_PLATE[asset.locationId];
     if (room) {
@@ -74,7 +133,18 @@ export function placeAssets(assets: Asset[] = ASSETS): AssetPlacement[] {
   });
 }
 
+/** Floor-located equipment: AHUs in each department's plant corner, panels on the corridor walls. */
+function floorSpot(a: Asset): { x: number; z: number } | null {
+  const dept = a.departmentId ? deptById.get(a.departmentId) : undefined;
+  if (dept && a.type === 'Air handling unit') return { x: dept.plate.x + 5, z: 5 };
+  if (dept && a.subsystem === 'medical_gas') return { x: dept.plate.x + dept.plate.w / 2, z: CORRIDOR.z0 + 0.5 };
+  if (a.subsystem === 'water' && floorById.has(a.locationId)) return { x: WZ_X, z: CORRIDOR.z1 - 0.5 };
+  if (a.subsystem === 'fire' && floorById.has(a.locationId)) return { x: FZ_X, z: CORRIDOR.z1 - 0.5 };
+  return null;
+}
+
 export const PLACEMENTS = placeAssets();
+export const placementById = new Map(PLACEMENTS.map((p) => [p.asset.id, p]));
 
 export interface DeptState {
   status: Status;
