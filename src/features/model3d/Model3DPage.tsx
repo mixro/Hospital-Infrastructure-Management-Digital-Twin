@@ -13,7 +13,7 @@ import type { TwinEngine } from '@/engine/engine';
 import { SubsystemIcon } from '@/ui/icons';
 import Building, { webglAvailable, type BuildingHandle, type Selection, type ViewMode } from './Building';
 import { BED_LEGEND } from './Interior';
-import { floorIdOfLevel, whereIs } from './interior';
+import { floorIdOfLevel, whereIs } from './floorPlan';
 import { DEPARTMENTS, FLOORS, LEGEND, OVERLAYS, PLACEMENTS, SUBSYSTEM_MARKERS, assetStatus, departmentStates, deptOccupancy, overlayColor, placementById, type Overlay } from './layout3d';
 
 const EXTERIOR_LEGEND = [

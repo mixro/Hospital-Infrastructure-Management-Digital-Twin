@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { BedStatus, Department, Status } from '@/domain/types';
 import type { TwinEngine } from '@/engine/engine';
 import { WARDS } from '@/seed/hospital';
-import { BED_SLOTS, ROOM_LABELS, WALLS, whereIs, type Seg } from './interior';
+import { BED_SLOTS, ROOM_LABELS, WALLS, whereIs, type Seg } from './floorPlan';
 import { C, CORE, CORRIDOR, PLATE_D, PLATE_W, S, STAIRS, SUBSYSTEM_MARKERS, toWorld, type AssetPlacement } from './layout3d';
 import { SLAB, reducedMotion, stop, useLabelPortal } from './sceneUtil';
 

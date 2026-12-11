@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WARDS } from '@/seed/hospital';
-import { BED_SLOTS, WALLS } from './interior';
+import { BED_SLOTS, WALLS } from './floorPlan';
 import { CORE, PLACEMENTS, ROOM_PLATE, STAIRS } from './layout3d';
 
 describe('interior plan', () => {
