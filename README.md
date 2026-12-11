@@ -40,12 +40,14 @@ TwinSource (src/source)            interface; SimulatedSource today, RemoteSourc
 TwinEngine (src/engine)            deterministic, seeded tick pipeline
    ├─ ElectricalModel              generator / ATS / UPS state machines, energisation solver,
    │                               load flow, automatic load shedding
-   ├─ subsystem models             HVAC, medical gas, water, lifts, fire (Phase 2)
+   ├─ subsystem models             HVAC, medical gas, water, lifts, fire
    ├─ BedModel                     bed statuses, transitions, synthetic churn
+   ├─ MaintenanceBook              synthetic schedules and work orders (seeded)
    ├─ Telemetry                    points, readings (source + quality), trend buffers, staleness
    └─ AlarmBook                    de-duplicated alarms, acknowledge, comments
         │
-Seed / configuration (src/seed)    hospital hierarchy, wards, topology, loads, scenarios, params
+Seed / configuration (src/seed)    hospital hierarchy, wards, topology, loads, scenarios, params,
+                                   synthetic 90-day history for reports
 ```
 
 Key rules the code follows:
@@ -69,7 +71,10 @@ Netlify. Consequences:
 - **Roles are demo roles.** Permissions are modelled and checked in the command layer, but anyone can
   switch role in a static site, so this is **not** a security control. Real use needs server-side
   authentication and authorisation.
-- Run history, comments and bed edits live in the browser session only.
+- Run history, comments, bed edits, work orders and admin changes live in the browser session only
+  (role, time zone and theme are remembered in local storage).
+- Reports over date ranges use a **synthetic 90-day history** generated from the seed, because a
+  static site keeps only minutes of live telemetry. Each report says which basis it uses.
 
 ## Folder structure
 
@@ -81,10 +86,25 @@ src/
   seed/         fictional hospital, electrical topology, assets, scenarios, parameters
   source/       TwinSource interface and SimulatedSource
   store/        zustand store and hooks
-  features/     one folder per module (overview, beds, electrical, simulation, alarms, ...)
+  features/     one folder per module (overview, 3D, beds, electrical, subsystems, assets, reports, admin)
   ui/           shared components (status pills, source badges, values, charts)
   lib/          formatting helpers
 ```
+
+## Modules
+
+| Route | Module |
+| --- | --- |
+| `/` | Overview: hospital and engineering KPIs, subsystem status, department impact |
+| `/3d` | 3D hospital model (status, supply or occupancy overlays, exploded floors, equipment) |
+| `/beds` | Beds & wards: bed board, status changes, capacity thresholds |
+| `/electrical` | Single-line diagram, sources, UPS, generators, loads, department impact |
+| `/hvac`, `/medical-gas`, `/water`, `/lifts`, `/fire` | Subsystem schematics, tables, trends, alarms |
+| `/simulation` | Simulation Center: 17 scenarios, guided or automatic, extra fault injection |
+| `/alarms` | Alarm list (filter, acknowledge, comment, CSV) and event history |
+| `/assets` | Asset register, work orders, preventive schedules, maintenance dashboard |
+| `/reports` | 12 reports with date range, CSV export and print layout |
+| `/admin` | Demo users and permissions, structure and ward thresholds, simulation parameters, time zone, audit log, system health |
 
 ## Grid-failure simulation stages
 
@@ -110,4 +130,8 @@ configurable time. Faults branch the same state machines rather than playing sep
   departments are schematic blocks keyed to the same IDs as alarms and assets; colour by overall
   status, electrical supply or bed occupancy; exploded/stacked view, floor toggles and focus,
   equipment markers per subsystem, live lift cars, and a text list that mirrors the 3D view.
-- **Phase 4:** assets & maintenance, reports & analytics, administration.
+- **Phase 4 (done):** asset register with live state and last communication, synthetic preventive
+  schedules and work orders (raise, start, complete, with downtime), maintenance dashboard
+  (overdue, upcoming, recurring faults, downtime), 12 reports with CSV and print, and an
+  administration area (demo users and permission matrix, ward thresholds, simulation parameters,
+  time zone and theme, audit log, system health).

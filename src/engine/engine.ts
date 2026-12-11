@@ -10,6 +10,7 @@
  * Same seed + scenario + commands ⇒ identical event log.
  */
 import type {
+  Asset,
   Department,
   FaultInjection,
   Id,
@@ -26,6 +27,7 @@ import type {
 import type { ElectricalConfig } from '@/seed/electrical';
 import { DEFAULT_PARAMS, mergeParams, SCENARIOS } from '@/seed/scenarios';
 import { AlarmBook } from './alarms';
+import { MaintenanceBook } from './maintenance';
 import { BedModel } from './beds';
 import { FaultSet, type TickCtx } from './context';
 import { ElectricalModel } from './electrical';
@@ -69,6 +71,8 @@ export interface EngineOptions {
   departments: Department[];
   params?: SimParams;
   subsystems?: SubsystemModel[];
+  /** Asset register used to generate synthetic maintenance records. */
+  assets?: Asset[];
 }
 
 export interface RunState {
@@ -93,6 +97,8 @@ export class TwinEngine {
   readonly seed: number;
   readonly epochMs: number;
   params: SimParams;
+  /** Site-configured parameters (Administration); each scenario's overrides apply on top. */
+  baseParams: SimParams;
   rng: Rng;
   readonly alarms = new AlarmBook();
   readonly tel = new Telemetry();
@@ -107,6 +113,7 @@ export class TwinEngine {
   holdRequested = false;
   mode: RunMode = 'guided';
   deptPower: DeptPower[] = [];
+  readonly maint: MaintenanceBook;
   private evSeq = 0;
   private faults = new FaultSet();
   private lastSample = -999;
@@ -115,12 +122,14 @@ export class TwinEngine {
   constructor(readonly opts: EngineOptions) {
     this.seed = opts.seed;
     this.epochMs = opts.epochMs;
-    this.params = structuredClone(opts.params ?? DEFAULT_PARAMS);
+    this.baseParams = structuredClone(opts.params ?? DEFAULT_PARAMS);
+    this.params = structuredClone(this.baseParams);
     this.rng = createRng(opts.seed);
     this.elec = new ElectricalModel(opts.electrical);
     this.beds = new BedModel(opts.wards, opts.seed, opts.epochMs);
     this.departments = opts.departments;
     this.subsystems = opts.subsystems ?? [];
+    this.maint = new MaintenanceBook(opts.assets ?? [], opts.seed, opts.epochMs);
     registerElectricalPoints(this.tel, opts.electrical);
     for (const s of this.subsystems) s.register(this.tel);
     this.log({ kind: 'info', severity: 'info', subsystem: 'system', text: `Digital twin started (simulated data, seed ${opts.seed})` });
@@ -196,7 +205,7 @@ export class TwinEngine {
     if (this.rs && !this.rs.complete) this.endRun('superseded');
     this.resetInfrastructure();
     this.mode = mode;
-    this.params = mergeParams(DEFAULT_PARAMS, sc.params);
+    this.params = mergeParams(this.baseParams, sc.params);
     let h = this.seed;
     for (const c of sc.id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
     this.rng = createRng(h);
@@ -387,7 +396,7 @@ export class TwinEngine {
     if (this.rs && !this.rs.complete) this.endRun('ended');
     this.rs = null;
     this.resetInfrastructure();
-    this.params = structuredClone(DEFAULT_PARAMS);
+    this.params = structuredClone(this.baseParams);
     this.rng = createRng(this.seed);
     this.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Simulation reset by ${user}: model returned to configured initial state` });
   }

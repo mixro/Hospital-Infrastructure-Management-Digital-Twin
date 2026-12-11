@@ -1,4 +1,5 @@
-import type { AuditEntry, BedStatus, DemoUser, FaultInjection, Id, RunMode } from '@/domain/types';
+import type { AuditEntry, BedStatus, DemoUser, FaultInjection, Id, RunMode, SimParams } from '@/domain/types';
+import type { NewWorkOrder } from '@/engine/maintenance';
 import type { TwinEngine } from '@/engine/engine';
 
 export type Command =
@@ -12,7 +13,11 @@ export type Command =
   | { type: 'setMode'; mode: RunMode }
   | { type: 'ackAlarm'; alarmId: Id }
   | { type: 'commentAlarm'; alarmId: Id; text: string }
-  | { type: 'setBedStatus'; bedId: Id; to: BedStatus; reason?: string };
+  | { type: 'setBedStatus'; bedId: Id; to: BedStatus; reason?: string }
+  | { type: 'createWorkOrder'; wo: NewWorkOrder }
+  | { type: 'advanceWorkOrder'; workOrderId: Id; to: 'in_progress' | 'completed'; note?: string; downtimeH?: number }
+  | { type: 'setWardThresholds'; wardId: Id; warnPct: number; critPct: number }
+  | { type: 'setSimParams'; params: SimParams };
 
 export type CommandResult = { ok: true } | { ok: false; error: string };
 

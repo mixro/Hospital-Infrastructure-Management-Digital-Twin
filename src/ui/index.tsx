@@ -252,3 +252,22 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 }
 
 export const inputCls = 'min-h-10 rounded-md border border-line-2 bg-panel-2 px-2.5 text-[14px] text-ink';
+
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void; label: string }) {
+  return (
+    <div className="no-print flex flex-wrap gap-1" role="tablist" aria-label={label}>
+      {tabs.map((t) => (
+        <button
+          key={t.id}
+          role="tab"
+          aria-selected={value === t.id}
+          onClick={() => onChange(t.id)}
+          className={`min-h-10 rounded-md border px-4 text-[13.5px] ${value === t.id ? 'border-acc bg-acc/15 text-ink' : 'border-line text-mute hover:text-ink'}`}
+        >
+          {t.label}
+          {t.count !== undefined && <span className="ml-1.5 font-mono text-[12px] text-faint">{t.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}

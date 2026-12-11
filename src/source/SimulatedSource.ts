@@ -18,6 +18,10 @@ const NEEDS: Partial<Record<Command['type'], Permission>> = {
   ackAlarm: 'alarm.ack',
   commentAlarm: 'alarm.comment',
   setBedStatus: 'bed.update',
+  createWorkOrder: 'maintenance.edit',
+  advanceWorkOrder: 'maintenance.edit',
+  setWardThresholds: 'config.edit',
+  setSimParams: 'config.edit',
 };
 
 /**
@@ -96,7 +100,7 @@ export class SimulatedSource implements TwinSource {
       const sc = t.scenario(cmd.scenarioId);
       if (sc?.requires === 'sim.run_restricted' || (cmd.faults?.length ?? 0) > 0) need = 'sim.run_restricted';
     }
-    const target = 'scenarioId' in cmd ? cmd.scenarioId : 'alarmId' in cmd ? cmd.alarmId : 'bedId' in cmd ? cmd.bedId : '';
+    const target = 'scenarioId' in cmd ? cmd.scenarioId : 'alarmId' in cmd ? cmd.alarmId : 'bedId' in cmd ? cmd.bedId : 'workOrderId' in cmd ? cmd.workOrderId : 'wardId' in cmd ? cmd.wardId : 'wo' in cmd ? cmd.wo.assetId : cmd.type === 'setSimParams' ? 'simulation parameters' : '';
     if (need && !can(user.role, need)) {
       this.record(user, cmd.type, target, false);
       return { ok: false, error: `Your role (${user.role.replace(/_/g, ' ')}) is not permitted to do this.` };
@@ -145,6 +149,40 @@ export class SimulatedSource implements TwinSource {
         if (err) res = { ok: false, error: err };
         break;
       }
+      case 'createWorkOrder': {
+        const n = cmd.wo;
+        if (!n.title.trim() || !n.assetId) res = { ok: false, error: 'Asset and title are required.' };
+        else {
+          const w = t.maint.create({ ...n, title: n.title.trim() });
+          t.log({ kind: 'command', severity: 'info', subsystem: 'system', assetId: n.assetId, text: `Work order ${w.id} raised by ${user.name}: ${w.title}` });
+        }
+        break;
+      }
+      case 'advanceWorkOrder': {
+        const err = t.maint.advance(cmd.workOrderId, cmd.to, { note: cmd.note, downtimeH: cmd.downtimeH });
+        if (err) res = { ok: false, error: err };
+        else t.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Work order ${cmd.workOrderId} ${cmd.to === 'completed' ? 'completed' : 'started'} by ${user.name}` });
+        break;
+      }
+      case 'setWardThresholds': {
+        const w = t.beds.wards.find((x) => x.id === cmd.wardId);
+        if (!w) res = { ok: false, error: 'Ward not found.' };
+        else if (!(cmd.warnPct > 0 && cmd.warnPct <= cmd.critPct && cmd.critPct <= 120)) res = { ok: false, error: 'Thresholds must satisfy 0 < warning ≤ critical ≤ 120%.' };
+        else {
+          w.warnOccupancyPct = cmd.warnPct;
+          w.critOccupancyPct = cmd.critPct;
+          t.log({ kind: 'command', severity: 'info', subsystem: 'beds', text: `${w.name}: capacity thresholds set to ${cmd.warnPct}% / ${cmd.critPct}% by ${user.name}` });
+        }
+        break;
+      }
+      case 'setSimParams':
+        if (t.rs && !t.rs.complete) res = { ok: false, error: 'End the running simulation before changing parameters.' };
+        else {
+          t.baseParams = structuredClone(cmd.params);
+          t.params = structuredClone(cmd.params);
+          t.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Simulation parameters updated by ${user.name}` });
+        }
+        break;
     }
     this.record(user, cmd.type, target, true);
     this.emit();

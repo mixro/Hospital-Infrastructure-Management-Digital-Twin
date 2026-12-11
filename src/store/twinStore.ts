@@ -1,3 +1,4 @@
+import { ASSETS } from '@/seed/assets';
 import { create } from 'zustand';
 import type { DemoUser, Role } from '@/domain/types';
 import { TwinEngine } from '@/engine/engine';
@@ -15,6 +16,7 @@ const engine = new TwinEngine({
   wards: WARDS,
   departments: DEPARTMENTS,
   subsystems: createSubsystems(),
+  assets: ASSETS,
 });
 
 export const source: TwinSource = new SimulatedSource(engine);

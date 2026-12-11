@@ -84,7 +84,7 @@ export function Bars({
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--line)" vertical={false} />
-          <XAxis dataKey={xKey} {...axis} interval={0} angle={data.length > 8 ? -35 : 0} textAnchor={data.length > 8 ? 'end' : 'middle'} height={data.length > 8 ? 56 : 24} />
+          <XAxis dataKey={xKey} {...axis} interval={data.length > 20 ? 'preserveStartEnd' : 0} minTickGap={data.length > 20 ? 24 : 0} angle={data.length > 8 && data.length <= 20 ? -35 : 0} textAnchor={data.length > 8 && data.length <= 20 ? 'end' : 'middle'} height={data.length > 8 && data.length <= 20 ? 56 : 24} />
           <YAxis {...axis} width={44} />
           <Tooltip {...tip} cursor={{ fill: 'var(--panel-2)' }} formatter={(val, name) => [`${fmtNum(Number(val), 1)}${unit ? ` ${unit}` : ''}`, keys.find((k) => k.key === name)?.label ?? name]} />
           {keys.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name) => keys.find((k) => k.key === name)?.label ?? name} />}
@@ -110,6 +110,41 @@ export function Meter({ label, value, max = 100, unit = '%', tone = 'sim', right
         <span className={`block h-full ${col}`} style={{ width: `${pct}%` }} />
       </span>
       <span className="whitespace-nowrap text-right font-mono tnum">{right ?? `${fmtNum(value, 0)}${unit}`}</span>
+    </div>
+  );
+}
+
+/** Line chart for plain data rows (reports, history), unlike TrendChart which reads telemetry buffers. */
+export function Series({
+  data,
+  keys,
+  height = 240,
+  unit,
+  xKey = 'date',
+  domain,
+}: {
+  data: Record<string, string | number>[];
+  keys: { key: string; label: string; color?: string }[];
+  height?: number;
+  unit?: string;
+  xKey?: string;
+  domain?: [number | 'auto', number | 'auto'];
+}) {
+  if (!data.length) return <Empty>No data in the selected range.</Empty>;
+  return (
+    <div style={{ height }} className="w-full">
+      <ResponsiveContainer>
+        <LineChart data={data} margin={{ top: 6, right: 8, bottom: 0, left: 0 }}>
+          <CartesianGrid stroke="var(--line)" vertical={false} />
+          <XAxis dataKey={xKey} {...axis} minTickGap={28} />
+          <YAxis {...axis} width={52} domain={domain ?? ['auto', 'auto']} tickFormatter={(v) => fmtNum(Number(v), Math.abs(Number(v)) < 10 ? 1 : 0)} />
+          <Tooltip {...tip} formatter={(val, name) => [`${fmtNum(Number(val), 1)}${unit ? ` ${unit}` : ''}`, keys.find((k) => k.key === name)?.label ?? name]} />
+          {keys.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name) => keys.find((k) => k.key === name)?.label ?? name} />}
+          {keys.map((k, i) => (
+            <Line key={k.key} type="monotone" dataKey={k.key} stroke={k.color ?? SERIES_COLORS[i % SERIES_COLORS.length]} strokeWidth={1.8} dot={false} isAnimationActive={false} />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
     </div>
   );
 }
