@@ -183,6 +183,7 @@ export function Btn({
   title,
   type = 'button',
   small,
+  pressed,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -191,6 +192,7 @@ export function Btn({
   title?: string;
   type?: 'button' | 'submit';
   small?: boolean;
+  pressed?: boolean;
 }) {
   const k = {
     default: 'border-line-2 bg-panel-2 text-ink hover:border-acc',
@@ -203,6 +205,7 @@ export function Btn({
       type={type}
       title={title}
       disabled={disabled}
+      aria-pressed={pressed}
       onClick={onClick}
       className={`inline-flex items-center justify-center gap-1.5 rounded-md border font-medium transition disabled:cursor-not-allowed disabled:opacity-45 ${small ? 'min-h-8 px-2.5 text-[12.5px]' : 'min-h-10 px-3.5 text-[13.5px]'} ${k}`}
     >

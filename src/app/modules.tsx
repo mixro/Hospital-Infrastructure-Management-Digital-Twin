@@ -1,13 +1,16 @@
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
 import FirePage from '@/features/fire/FirePage';
 import GasPage from '@/features/gas/GasPage';
 import HvacPage from '@/features/hvac/HvacPage';
 import LiftsPage from '@/features/lifts/LiftsPage';
 import WaterPage from '@/features/water/WaterPage';
 
+// three.js is large, so the 3D page loads on demand.
+const Model3DPage = lazy(() => import('@/features/model3d/Model3DPage'));
+
 /** Modules not yet built show their planned scope; later phases plug real pages in here. */
 export const modulePages: { path: string; title: string; phase: number; items: string[]; element?: ReactNode }[] = [
-  { path: '/3d', title: '3D hospital model', phase: 3, items: ['Schematic multi-floor building with exploded floors', 'Floor visibility toggles and department highlighting', 'Clickable departments and assets with status overlays', 'Orbit, pan, zoom and reset controls'] },
+  { path: '/3d', title: '3D hospital model', phase: 3, items: ['Schematic multi-floor building with exploded floors', 'Floor visibility toggles and department highlighting', 'Clickable departments and assets with status overlays', 'Orbit, pan, zoom and reset controls'], element: <Model3DPage /> },
   { path: '/hvac', title: 'HVAC management', phase: 2, items: ['Chillers, pumps, AHUs, fans and filters', 'Zones linked to departments with illustrative limits', 'Supply/return/room temperature, humidity and pressure differential'], element: <HvacPage /> },
   { path: '/medical-gas', title: 'Medical gas management', phase: 2, items: ['Oxygen, medical air and vacuum sources', 'Pipeline zone pressures and bank changeover', 'Monitoring only, no valve actuation'], element: <GasPage /> },
   { path: '/water', title: 'Water management', phase: 2, items: ['Mains connection, tanks and pumps', 'Levels, flows, pressure and consumption', 'Leak and abnormal-flow alerts'], element: <WaterPage /> },

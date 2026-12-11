@@ -1,0 +1,188 @@
+/**
+ * Pure layout and status logic for the schematic 3D model. Every mesh is keyed by
+ * the same stable IDs used everywhere else (department, floor and asset IDs), so
+ * the 3D view, alarms, diagrams and the asset register all point at one record.
+ */
+import { worst } from '@/domain/status';
+import type { Asset, Department, Status, Subsystem } from '@/domain/types';
+import type { TwinEngine } from '@/engine/engine';
+import type { DeptPowerState } from '@/engine/electricalTelemetry';
+import { ASSETS } from '@/seed/assets';
+import { DEPARTMENTS, FLOORS, ROOMS, WARDS, deptById, floorById, roomById } from '@/seed/hospital';
+
+/** Plate units (100 × 60) to world units. */
+export const S = 0.1;
+export const PLATE_W = 100;
+export const PLATE_D = 60;
+export const ROOF_LEVEL = 5;
+export const toWorld = (x: number, z: number): [number, number] => [(x - PLATE_W / 2) * S, (z - PLATE_D / 2) * S];
+export const floorY = (level: number, exploded: boolean) => (level + 1) * (exploded ? 1.9 : 0.9);
+
+/** Plant rooms are not departments, so their footprint is defined here (B1 plant area, roof). */
+export const ROOM_PLATE: Record<string, { x: number; z: number; w: number; d: number }> = {
+  'RM-GEN': { x: 3, z: 3, w: 24, d: 20 },
+  'RM-SWG': { x: 29, z: 3, w: 20, d: 20 },
+  'RM-UPS': { x: 51, z: 3, w: 17, d: 20 },
+  'RM-HVAC': { x: 3, z: 26, w: 24, d: 12 },
+  'RM-MGAS': { x: 29, z: 26, w: 39, d: 12 },
+  'RM-WTR': { x: 3, z: 41, w: 65, d: 17 },
+  'RM-ROOF': { x: 30, z: 18, w: 45, d: 24 },
+};
+
+export function levelOfLocation(loc: string): number {
+  const room = roomById.get(loc);
+  if (room) return room.id === 'RM-ROOF' ? ROOF_LEVEL : (floorById.get(room.floorId)?.level ?? 0);
+  const f = floorById.get(loc);
+  if (f) return f.level;
+  const d = deptById.get(loc);
+  if (d) return floorById.get(d.floorId)?.level ?? 0;
+  return 0;
+}
+
+export interface AssetPlacement {
+  asset: Asset;
+  level: number;
+  x: number;
+  z: number;
+}
+
+/** Places every asset on the plate: its own position if seeded, else a grid inside its room, department or floor edge. */
+export function placeAssets(assets: Asset[] = ASSETS): AssetPlacement[] {
+  const counters = new Map<string, number>();
+  const next = (k: string) => {
+    const n = counters.get(k) ?? 0;
+    counters.set(k, n + 1);
+    return n;
+  };
+  return assets.map((asset) => {
+    const level = levelOfLocation(asset.locationId);
+    if (asset.plate) return { asset, level, ...asset.plate };
+    const room = ROOM_PLATE[asset.locationId];
+    if (room) {
+      const i = next(asset.locationId);
+      const cols = Math.max(1, Math.floor(room.w / 5));
+      return { asset, level, x: room.x + 2.5 + (i % cols) * 5, z: room.z + 3 + Math.floor(i / cols) * 5 };
+    }
+    const dept = deptById.get(asset.departmentId ?? asset.locationId);
+    if (dept) {
+      const i = next(`d:${dept.id}`);
+      return { asset, level, x: dept.plate.x + dept.plate.w / 2 - 3 + (i % 3) * 3, z: dept.plate.z + 8 + Math.floor(i / 3) * 3 };
+    }
+    const i = next(`f:${asset.locationId}:${asset.subsystem}`);
+    const row = asset.subsystem === 'fire' ? 54 : asset.subsystem === 'water' ? 57 : 51;
+    return { asset, level, x: 92 - i * 4, z: row };
+  });
+}
+
+export const PLACEMENTS = placeAssets();
+
+export interface DeptState {
+  status: Status;
+  reasons: string[];
+}
+
+const SEV_STATUS = { critical: 'critical', warning: 'warning', info: 'normal' } as const;
+
+/** Department status from its electrical supply, open alarms that affect it and its wards' capacity. */
+export function departmentStates(t: TwinEngine, depts: Department[] = DEPARTMENTS): Map<string, DeptState> {
+  const out = new Map<string, DeptState>();
+  const open = t.alarms.list.filter((a) => a.state !== 'cleared' && a.severity !== 'info');
+  const assetDept = new Map(ASSETS.filter((a) => a.departmentId).map((a) => [a.id, a.departmentId!]));
+  for (const d of depts) {
+    const statuses: Status[] = [];
+    const reasons: string[] = [];
+    const p = t.deptPower.find((x) => x.departmentId === d.id);
+    if (p && p.status !== 'normal' && p.status !== 'unknown') {
+      statuses.push(p.status);
+      reasons.push(`Power: ${p.label}`);
+    }
+    for (const a of open) {
+      if (a.affectedDepartmentIds.includes(d.id) || a.locationId === d.id || assetDept.get(a.assetId) === d.id) {
+        statuses.push(SEV_STATUS[a.severity]);
+        if (!reasons.includes(a.title)) reasons.push(a.title);
+      }
+    }
+    out.set(d.id, { status: worst(statuses), reasons });
+  }
+  return out;
+}
+
+export function assetStatus(t: TwinEngine, assetId: string): Status {
+  return worst(t.alarms.list.filter((a) => a.assetId === assetId && a.state !== 'cleared').map((a) => SEV_STATUS[a.severity]));
+}
+
+/** Occupancy % across a department's wards, or null if it has none. */
+export function deptOccupancy(t: TwinEngine, deptId: string): number | null {
+  const wards = WARDS.filter((w) => w.departmentId === deptId);
+  if (!wards.length) return null;
+  let occ = 0;
+  let op = 0;
+  for (const w of wards) {
+    const c = t.beds.wardCounts(w);
+    occ += c.occupied;
+    op += c.operational;
+  }
+  return op > 0 ? (occ / op) * 100 : 0;
+}
+
+export type Overlay = 'status' | 'power' | 'occupancy';
+export const OVERLAYS: { id: Overlay; label: string }[] = [
+  { id: 'status', label: 'Overall status' },
+  { id: 'power', label: 'Electrical supply' },
+  { id: 'occupancy', label: 'Bed occupancy' },
+];
+
+/** Colours for the 3D scene. Normal is deliberately calm so abnormal areas stand out; labels repeat the state in text. */
+export const C = {
+  normal: '#3d5068',
+  warning: '#e0a526',
+  critical: '#e5484d',
+  offline: '#272d36',
+  unknown: '#4b5563',
+  generator: '#4f8ff7',
+  grid: '#2f9e6e',
+};
+
+export function overlayColor(o: Overlay, t: TwinEngine, d: Department, st: DeptState): { color: string; text: string } {
+  if (o === 'status') return { color: C[st.status], text: st.status === 'normal' ? 'normal' : st.status };
+  if (o === 'power') {
+    const p = t.deptPower.find((x) => x.departmentId === d.id);
+    const s: DeptPowerState = p?.state ?? 'not_modelled';
+    const col: Record<DeptPowerState, string> = { grid: C.grid, generator: C.generator, ups_battery: C.warning, partial: C.warning, no_supply: C.critical, not_modelled: C.unknown };
+    return { color: col[s], text: p?.label ?? 'not modelled' };
+  }
+  const pct = deptOccupancy(t, d.id);
+  if (pct === null) return { color: C.unknown, text: 'no beds' };
+  return { color: pct >= 100 ? C.critical : pct >= 90 ? C.warning : C.grid, text: `${Math.round(pct)}% occupied` };
+}
+
+export const LEGEND: Record<Overlay, { color: string; label: string }[]> = {
+  status: [
+    { color: C.normal, label: 'Normal' },
+    { color: C.warning, label: 'Warning' },
+    { color: C.critical, label: 'Critical' },
+  ],
+  power: [
+    { color: C.grid, label: 'Grid' },
+    { color: C.generator, label: 'Generator' },
+    { color: C.warning, label: 'UPS / partial' },
+    { color: C.critical, label: 'No supply' },
+    { color: C.unknown, label: 'Not modelled' },
+  ],
+  occupancy: [
+    { color: C.grid, label: 'Below 90%' },
+    { color: C.warning, label: '90–99%' },
+    { color: C.critical, label: '100%' },
+    { color: C.unknown, label: 'No beds' },
+  ],
+};
+
+export const SUBSYSTEM_MARKERS: { id: Subsystem; label: string; color: string }[] = [
+  { id: 'electrical', label: 'Electrical', color: '#f5c542' },
+  { id: 'hvac', label: 'HVAC', color: '#38bdf8' },
+  { id: 'medical_gas', label: 'Medical gas', color: '#a78bfa' },
+  { id: 'water', label: 'Water', color: '#60a5fa' },
+  { id: 'fire', label: 'Fire', color: '#fb7185' },
+];
+
+export { DEPARTMENTS, FLOORS, ROOMS };

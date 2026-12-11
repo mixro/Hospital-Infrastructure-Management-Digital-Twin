@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { fmtTime } from '@/lib/format';
 import { assetById } from '@/seed/assets';
 import { deptById, locationName } from '@/seed/hospital';
@@ -10,6 +10,7 @@ import { sourcePath } from '../electrical/elecView';
 export default function AssetDetail({ id, compact }: { id: string; compact?: boolean }) {
   const { twin } = useTwin();
   const tz = useTwinStore((s) => s.tz);
+  const loc = useLocation();
   const asset = assetById.get(id);
   const load = twin.elec.g.loadById.get(id);
   const node = twin.elec.g.byId.get(id);
@@ -120,6 +121,11 @@ export default function AssetDetail({ id, compact }: { id: string; compact?: boo
           </ul>
         )}
       </div>
+      {asset && loc.pathname !== '/3d' && (
+        <Link to={`/3d?asset=${id}`} className="inline-block text-acc hover:underline">
+          Show in 3D model
+        </Link>
+      )}
     </div>
   );
 }

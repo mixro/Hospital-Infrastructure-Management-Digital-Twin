@@ -106,5 +106,8 @@ configurable time. Faults branch the same state machines rather than playing sep
   (theatre AHU failure, chiller trip, oxygen VIE depletion, ICU gas leak, water mains loss,
   lift fault, simulated fire drill). Grid failures cascade into every subsystem through the
   electrical model (e.g. passenger lifts stop, air and vacuum plants run on receivers).
-- **Phase 3:** 3D hospital model.
+- **Phase 3 (done):** 3D hospital model (React Three Fiber, loaded on demand). Floors and
+  departments are schematic blocks keyed to the same IDs as alarms and assets; colour by overall
+  status, electrical supply or bed occupancy; exploded/stacked view, floor toggles and focus,
+  equipment markers per subsystem, live lift cars, and a text list that mirrors the 3D view.
 - **Phase 4:** assets & maintenance, reports & analytics, administration.
