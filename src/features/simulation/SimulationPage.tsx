@@ -23,6 +23,11 @@ const EXTRA_FAULTS: { kind: FaultKind; target: string; label: string }[] = [
   { kind: 'disable_load_shedding', target: 'ESS-DB', label: 'Disable automatic load shedding' },
   { kind: 'feeder_trip', target: 'LD-ICU-ESS', label: 'ICU/HDU essential feeder trips' },
   { kind: 'comms_loss', target: 'TX-1', label: 'TX-1 communication loss' },
+  { kind: 'ahu_fan_fail', target: 'AHU-ICU', label: 'AHU-ICU supply fan fails' },
+  { kind: 'filter_blocked', target: 'AHU-THR', label: 'AHU-THR filter blocking' },
+  { kind: 'water_main_loss', target: 'WM-1', label: 'Municipal water supply lost' },
+  { kind: 'lift_fault', target: 'LIFT-2', label: 'LIFT-2 stops on fault' },
+  { kind: 'fire_device_fault', target: 'FZ-L2', label: 'Detector faults in zone FZ-L2' },
 ];
 
 function Stepper() {

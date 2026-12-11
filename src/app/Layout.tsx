@@ -32,6 +32,10 @@ import { fmtRunClock, fmtTime } from '@/lib/format';
 import { HOSPITAL } from '@/seed/hospital';
 import { useTwin, useTwinStore, source } from '@/store/twinStore';
 import { Pill, sevTone, statusTone, ToneIcon, toneText } from '@/ui';
+import { getModel } from '@/engine/subsystems';
+import type { FireModel } from '@/engine/subsystems/fire';
+import { FIRE_ZONES } from '@/seed/subsystemAssets';
+import { DrillBanner } from '@/features/fire/FirePage';
 
 export const NAV: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/', label: 'Overview', icon: <Gauge size={17} /> },
@@ -49,6 +53,22 @@ export const NAV: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/reports', label: 'Reports & analytics', icon: <FileBarChart size={17} /> },
   { to: '/admin', label: 'Administration', icon: <Settings size={17} /> },
 ];
+
+function GlobalDrill() {
+  const { twin } = useTwin();
+  const loc = useLocation();
+  if (loc.pathname === '/fire') return null;
+  const fire = getModel<FireModel>(twin.subsystems, 'fire');
+  const zones = fire.s.zones.filter((z) => z.st === 'SIM_ALARM').map((z) => FIRE_ZONES.find((x) => x.id === z.id)!.name);
+  if (!zones.length) return null;
+  return (
+    <div className="px-3 pt-2">
+      <Link to="/fire" className="block">
+        <DrillBanner zones={zones} />
+      </Link>
+    </div>
+  );
+}
 
 function SimBanner() {
   const { twin } = useTwin();
@@ -244,6 +264,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <SimBanner />
+        <GlobalDrill />
         <header className="no-print flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
           <button className="flex h-10 w-10 items-center justify-center rounded-md border border-line lg:hidden" aria-label="Open menu" onClick={() => setDrawer(true)}>
             <Menu size={18} />

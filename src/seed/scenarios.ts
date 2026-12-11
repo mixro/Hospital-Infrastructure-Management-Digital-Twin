@@ -122,6 +122,68 @@ export const SCENARIOS: Scenario[] = [
     faults: [{ kind: 'comms_loss', target: 'TX-1', atS: 3 }],
     requires: 'sim.run',
   },
+  {
+    id: 'theatre-ahu-fail',
+    name: 'HVAC: theatre AHU supply fan failure',
+    description: 'AHU-THR loses its supply fan. Theatre pressure differential collapses and temperature drifts out of the illustrative band.',
+    gridFailure: false,
+    faults: [{ kind: 'ahu_fan_fail', target: 'AHU-THR', atS: 3 }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'chiller-trip',
+    name: 'HVAC: both chillers trip',
+    description: 'CH-1 and CH-2 trip. Chilled water warms up and zone temperatures rise across the hospital.',
+    gridFailure: false,
+    faults: [
+      { kind: 'chiller_trip', target: 'CH-1', atS: 3 },
+      { kind: 'chiller_trip', target: 'CH-2', atS: 3 },
+    ],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'o2-vie-depletion',
+    name: 'Medical gas: liquid oxygen runs low',
+    description: 'The VIE contents fall quickly, the manifold changes over to reserve bank A, then bank B.',
+    gridFailure: false,
+    faults: [{ kind: 'o2_vie_low', target: 'O2-VIE' }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'gas-leak-icu',
+    name: 'Medical gas: oxygen pipeline leak in ICU zone',
+    description: 'Oxygen pressure in the ICU & HDU zone falls below its illustrative low limit.',
+    gridFailure: false,
+    faults: [{ kind: 'gas_pipeline_leak', target: 'MGZ-ICU', atS: 3 }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'water-mains-loss',
+    name: 'Water: municipal supply lost with a leak on the first floor',
+    description: 'The hospital runs on stored water while a leak on the first floor increases consumption.',
+    gridFailure: false,
+    faults: [
+      { kind: 'water_main_loss', target: 'WM-1' },
+      { kind: 'water_leak', target: 'WZ-L1', atS: 10 },
+    ],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'lift-fault',
+    name: 'Lifts: bed lift 1 stops on fault',
+    description: 'LIFT-1 stops between floors. The platform shows the alarm; it offers no remote recovery or rescue control.',
+    gridFailure: false,
+    faults: [{ kind: 'lift_fault', target: 'LIFT-1', atS: 2 }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'fire-drill',
+    name: 'Fire: simulated alarm drill on the third floor',
+    description: 'A clearly labelled simulated fire alarm in zone FZ-L3. It must never be mistaken for a real alarm.',
+    gridFailure: false,
+    faults: [{ kind: 'fire_alarm_drill', target: 'FZ-L3', atS: 2 }],
+    requires: 'sim.run_restricted',
+  },
 ];
 
 export function mergeParams(base: SimParams, over?: Scenario['params']): SimParams {

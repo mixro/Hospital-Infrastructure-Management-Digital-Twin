@@ -100,8 +100,11 @@ configurable time. Faults branch the same state machines rather than playing sep
 
 ## Build phases
 
-- **Phase 1:** shell, seeded hospital, overview, beds & wards, electrical twin, grid-failure
+- **Phase 1 (done):** shell, seeded hospital, overview, beds & wards, electrical twin, grid-failure
   simulation with fault scenarios, alarms & events.
-- **Phase 2:** HVAC, medical gas, water, lifts, fire & safety.
+- **Phase 2 (done):** HVAC, medical gas, water, lifts, fire & safety, with seven more scenarios
+  (theatre AHU failure, chiller trip, oxygen VIE depletion, ICU gas leak, water mains loss,
+  lift fault, simulated fire drill). Grid failures cascade into every subsystem through the
+  electrical model (e.g. passenger lifts stop, air and vacuum plants run on receivers).
 - **Phase 3:** 3D hospital model.
 - **Phase 4:** assets & maintenance, reports & analytics, administration.

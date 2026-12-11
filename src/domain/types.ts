@@ -296,7 +296,17 @@ export type FaultKind =
   | 'ups_overload'
   | 'disable_load_shedding'
   | 'feeder_trip'
-  | 'comms_loss';
+  | 'comms_loss'
+  | 'ahu_fan_fail'
+  | 'chiller_trip'
+  | 'filter_blocked'
+  | 'o2_vie_low'
+  | 'gas_pipeline_leak'
+  | 'water_main_loss'
+  | 'water_leak'
+  | 'lift_fault'
+  | 'fire_alarm_drill'
+  | 'fire_device_fault';
 
 export interface FaultInjection {
   kind: FaultKind;

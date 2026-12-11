@@ -1,4 +1,119 @@
+/**
+ * Seed: HVAC, medical gas, water, lift and fire assets plus their configuration.
+ *
+ * Every limit below is an ILLUSTRATIVE, CONFIGURABLE placeholder. They are not
+ * clinical, infection-control, medical-gas or fire-safety setpoints and must be
+ * set by qualified facility personnel for any real use.
+ */
 import type { Asset } from '@/domain/types';
 
-/** Assets for HVAC, medical gas, water, lifts and fire (added in Phase 2). */
-export const SUBSYSTEM_ASSETS: Asset[] = [];
+const A = (id: string, name: string, subsystem: Asset['subsystem'], type: string, category: string, locationId: string, criticality: Asset['criticality'], extra: Partial<Asset> = {}): Asset => ({
+  id, name, subsystem, type, category, locationId, criticality, dataSource: 'simulated', ...extra,
+});
+
+// ---------------------------------------------------------------- HVAC
+export interface AhuSpec {
+  id: string;
+  name: string;
+  feed: string; // electrical load id that powers it
+  zone: { id: string; name: string; departmentIds: string[]; tempSet: number; tempBand: [number, number]; rhBand: [number, number]; dpSetPa: number; dpMinPa?: number };
+  floorId: string;
+}
+export const AHUS: AhuSpec[] = [
+  { id: 'AHU-THR', name: 'AHU theatres', feed: 'LD-THR-ESS', floorId: 'L2', zone: { id: 'HZ-THR', name: 'Theatre suite', departmentIds: ['THR'], tempSet: 20, tempBand: [18, 24], rhBand: [40, 60], dpSetPa: 25, dpMinPa: 15 } },
+  { id: 'AHU-ICU', name: 'AHU ICU/HDU', feed: 'LD-ICU-ESS', floorId: 'L2', zone: { id: 'HZ-ICU', name: 'ICU & HDU', departmentIds: ['ICU', 'HDU'], tempSet: 22, tempBand: [20, 25], rhBand: [40, 60], dpSetPa: 10, dpMinPa: 5 } },
+  { id: 'AHU-ED', name: 'AHU emergency', feed: 'LD-ED-ESS', floorId: 'L0', zone: { id: 'HZ-ED', name: 'Emergency department', departmentIds: ['ED'], tempSet: 22, tempBand: [20, 26], rhBand: [35, 65], dpSetPa: 0 } },
+  { id: 'AHU-MAT', name: 'AHU maternity & NICU', feed: 'LD-MAT-ESS', floorId: 'L3', zone: { id: 'HZ-MAT', name: 'Maternity & NICU', departmentIds: ['MAT', 'NIC'], tempSet: 23, tempBand: [21, 26], rhBand: [40, 60], dpSetPa: 8, dpMinPa: 4 } },
+  { id: 'AHU-WRD', name: 'AHU general wards', feed: 'LD-WRD-N', floorId: 'L1', zone: { id: 'HZ-WRD', name: 'General wards', departmentIds: ['GMW', 'GSW', 'PAE', 'SPC'], tempSet: 23, tempBand: [20, 27], rhBand: [30, 70], dpSetPa: 0 } },
+  { id: 'AHU-OPD', name: 'AHU outpatients & admin', feed: 'LD-OPD-N', floorId: 'L1', zone: { id: 'HZ-OPD', name: 'Outpatients & admin', departmentIds: ['OPD', 'ADM', 'RCP'], tempSet: 23, tempBand: [20, 28], rhBand: [30, 70], dpSetPa: 0 } },
+];
+export const CHILLERS = [
+  { id: 'CH-1', name: 'Chiller CH-1', kwCool: 700, feed: 'LD-CHL-N' },
+  { id: 'CH-2', name: 'Chiller CH-2', kwCool: 700, feed: 'LD-CHL-N' },
+];
+export const CHW_PUMPS = [
+  { id: 'CHWP-1', name: 'Chilled water pump 1', feed: 'LD-CHL-N' },
+  { id: 'CHWP-2', name: 'Chilled water pump 2 (standby)', feed: 'LD-CHL-N' },
+];
+
+// ---------------------------------------------------------------- Medical gas
+export type GasKind = 'O2' | 'AIR' | 'VAC';
+export const GAS_LABEL: Record<GasKind, string> = { O2: 'Oxygen', AIR: 'Medical air', VAC: 'Medical vacuum' };
+export const GAS_ZONES = [
+  { id: 'MGZ-ICU', name: 'ICU & HDU', departmentIds: ['ICU', 'HDU'], floorId: 'L2' },
+  { id: 'MGZ-THR', name: 'Theatres', departmentIds: ['THR'], floorId: 'L2' },
+  { id: 'MGZ-ED', name: 'Emergency', departmentIds: ['ED'], floorId: 'L0' },
+  { id: 'MGZ-MAT', name: 'Maternity & NICU', departmentIds: ['MAT', 'NIC'], floorId: 'L3' },
+  { id: 'MGZ-WRD', name: 'Wards', departmentIds: ['GMW', 'GSW', 'PAE', 'SPC'], floorId: 'L1' },
+];
+/** Illustrative pipeline pressure windows (bar g; vacuum in kPa below atmosphere). */
+export const GAS_LIMITS: Record<GasKind, { nominal: number; lo: number; hi: number; unit: string }> = {
+  O2: { nominal: 4.1, lo: 3.7, hi: 4.6, unit: 'bar' },
+  AIR: { nominal: 4.0, lo: 3.6, hi: 4.5, unit: 'bar' },
+  VAC: { nominal: 60, lo: 40, hi: 90, unit: 'kPa vac' },
+};
+
+// ---------------------------------------------------------------- Water
+export const WATER = {
+  tanks: [
+    { id: 'TK-1', name: 'Ground storage tank TK-1', capacityM3: 500, initialPct: 78 },
+    { id: 'TK-2', name: 'Roof break tank TK-2', capacityM3: 120, initialPct: 72 },
+  ],
+  pumps: [
+    { id: 'TP-1', name: 'Transfer pump TP-1', feed: 'LD-WTR-ESS', role: 'transfer' as const, flowM3h: 40 },
+    { id: 'TP-2', name: 'Transfer pump TP-2 (standby)', feed: 'LD-WTR-ESS', role: 'transfer' as const, flowM3h: 40 },
+    { id: 'BP-1', name: 'Booster set BP-1', feed: 'LD-WTR-ESS', role: 'booster' as const, flowM3h: 0 },
+  ],
+  zones: [
+    { id: 'WZ-L0', name: 'Ground floor', floorId: 'L0', share: 0.24 },
+    { id: 'WZ-L1', name: 'First floor', floorId: 'L1', share: 0.2 },
+    { id: 'WZ-L2', name: 'Second floor', floorId: 'L2', share: 0.18 },
+    { id: 'WZ-L3', name: 'Third floor', floorId: 'L3', share: 0.2 },
+    { id: 'WZ-L4', name: 'Fourth floor', floorId: 'L4', share: 0.1 },
+    { id: 'WZ-B1', name: 'Plant, kitchen & laundry', floorId: 'B1', share: 0.08 },
+  ],
+  mainsFlowM3h: 34,
+  /** Base hospital demand (m³/h) before the daily profile is applied. */
+  baseDemandM3h: 26,
+};
+
+// ---------------------------------------------------------------- Lifts
+export const LIFTS = [
+  { id: 'LIFT-1', name: 'Bed lift 1', kind: 'bed', feed: 'LD-LIFT-ESS', serves: [-1, 0, 1, 2, 3, 4] },
+  { id: 'LIFT-2', name: 'Bed lift 2', kind: 'bed', feed: 'LD-LIFT-ESS', serves: [-1, 0, 1, 2, 3, 4] },
+  { id: 'LIFT-3', name: 'Passenger lift 3', kind: 'passenger', feed: 'LD-OPD-N', serves: [0, 1, 2, 3, 4] },
+  { id: 'LIFT-4', name: 'Passenger lift 4', kind: 'passenger', feed: 'LD-OPD-N', serves: [0, 1, 2, 3, 4] },
+  { id: 'LIFT-5', name: 'Service lift 5', kind: 'service', feed: 'LD-SUP-N', serves: [-1, 0, 1, 2, 3, 4] },
+  { id: 'LIFT-6', name: 'Passenger lift 6', kind: 'passenger', feed: 'LD-OPD-N', serves: [0, 1, 2, 3, 4], inMaintenance: true },
+];
+
+// ---------------------------------------------------------------- Fire
+export const FIRE_ZONES = [
+  { id: 'FZ-B1', name: 'Plant level', floorId: 'B1', smoke: 42, heat: 18, mcp: 8, sounders: 12 },
+  { id: 'FZ-L0', name: 'Ground floor', floorId: 'L0', smoke: 96, heat: 10, mcp: 14, sounders: 22 },
+  { id: 'FZ-L1', name: 'First floor', floorId: 'L1', smoke: 104, heat: 6, mcp: 12, sounders: 20 },
+  { id: 'FZ-L2', name: 'Second floor', floorId: 'L2', smoke: 88, heat: 8, mcp: 12, sounders: 18 },
+  { id: 'FZ-L3', name: 'Third floor', floorId: 'L3', smoke: 92, heat: 6, mcp: 12, sounders: 20 },
+  { id: 'FZ-L4', name: 'Fourth floor', floorId: 'L4', smoke: 80, heat: 12, mcp: 10, sounders: 16 },
+];
+
+export const SUBSYSTEM_ASSETS: Asset[] = [
+  ...CHILLERS.map((c) => A(c.id, c.name, 'hvac', 'Water-cooled chiller', 'Cooling plant', 'RM-HVAC', 3, { rating: { cooling: { value: c.kwCool, unit: 'kW' } }, manufacturer: 'Synthetic Cooling', model: 'WC-700', plate: { x: 20, z: 15 } })),
+  ...CHW_PUMPS.map((p, i) => A(p.id, p.name, 'hvac', 'Chilled water pump', 'Cooling plant', 'RM-HVAC', 3, { plate: { x: 30 + i * 4, z: 15 } })),
+  ...AHUS.map((a) => A(a.id, a.name, 'hvac', 'Air handling unit', 'Air handling', a.floorId, a.zone.departmentIds.some((d) => ['THR', 'ICU', 'NIC'].includes(d)) ? 5 : 3, { departmentId: a.zone.departmentIds[0], notes: `Serves zone ${a.zone.name}. Environmental limits are illustrative placeholders.` })),
+  A('O2-VIE', 'Liquid oxygen VIE', 'medical_gas', 'Vacuum-insulated evaporator', 'Oxygen supply', 'RM-MGAS', 5, { rating: { capacity: { value: 10000, unit: 'L LOX' } }, plate: { x: 55, z: 50 } }),
+  A('O2-MAN', 'Oxygen manifold (reserve banks A/B)', 'medical_gas', 'Cylinder manifold', 'Oxygen reserve', 'RM-MGAS', 5, { plate: { x: 60, z: 50 } }),
+  A('MA-1', 'Medical air compressor plant', 'medical_gas', 'Compressor plant', 'Medical air', 'RM-MGAS', 5, { plate: { x: 50, z: 40 } }),
+  A('VAC-1', 'Medical vacuum plant', 'medical_gas', 'Vacuum plant', 'Medical vacuum', 'RM-MGAS', 5, { plate: { x: 60, z: 40 } }),
+  ...GAS_ZONES.map((z) => A(z.id, `Medical gas zone ${z.name}`, 'medical_gas', 'Pipeline zone & area alarm panel', 'Distribution', z.floorId, 5, { departmentId: z.departmentIds[0] })),
+  A('WM-1', 'Municipal water connection', 'water', 'Mains connection & meter', 'Supply', 'RM-WTR', 4, { plate: { x: 5, z: 50 } }),
+  ...WATER.tanks.map((t) => A(t.id, t.name, 'water', 'Storage tank', 'Storage', t.id === 'TK-1' ? 'RM-WTR' : 'RM-ROOF', 4, { rating: { capacity: { value: t.capacityM3, unit: 'm³' } }, plate: t.id === 'TK-1' ? { x: 10, z: 45 } : { x: 50, z: 30 } })),
+  ...WATER.pumps.map((p, i) => A(p.id, p.name, 'water', p.role === 'booster' ? 'Booster pump set' : 'Transfer pump', 'Pumping', 'RM-WTR', 4, { plate: { x: 15 + i * 4, z: 50 } })),
+  A('UV-1', 'Filtration & UV treatment', 'water', 'Treatment skid', 'Treatment', 'RM-WTR', 3, { plate: { x: 28, z: 50 } }),
+  ...WATER.zones.map((z) => A(z.id, `Water zone ${z.name}`, 'water', 'Distribution zone', 'Distribution', z.floorId, 3)),
+  ...LIFTS.map((l, i) => A(l.id, l.name, 'lifts', `${l.kind[0].toUpperCase()}${l.kind.slice(1)} lift`, 'Vertical transport', 'RM-ROOF', l.kind === 'bed' ? 4 : 2, { plate: { x: 46 + i * 3, z: 28 } })),
+  A('FACP-1', 'Main fire alarm control panel', 'fire', 'Addressable fire panel', 'Fire detection', 'L0', 5, { plate: { x: 40, z: 55 } }),
+  A('FP-1', 'Fire pump FP-1', 'fire', 'Electric fire pump', 'Suppression', 'RM-WTR', 5, { plate: { x: 35, z: 50 } }),
+  A('FP-J', 'Jockey pump', 'fire', 'Pressure maintenance pump', 'Suppression', 'RM-WTR', 4, { plate: { x: 38, z: 50 } }),
+  ...FIRE_ZONES.map((z) => A(z.id, `Fire detection zone ${z.name}`, 'fire', 'Detection zone', 'Fire detection', z.floorId, 5)),
+];
