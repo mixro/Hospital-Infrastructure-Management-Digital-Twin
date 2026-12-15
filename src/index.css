@@ -356,3 +356,12 @@ h4 {
     position: relative;
   }
 }
+
+/* Horizontal scroll without a visible scrollbar (bottom tab bar) */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

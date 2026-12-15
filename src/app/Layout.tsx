@@ -44,13 +44,22 @@ import { SubsystemIcon } from '@/ui/icons';
 import { useLayout } from '@/store/layoutStore';
 import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
 
-/** Pages pinned to the phone and tablet bottom bar; everything else is under More. */
+/** Every page on the phone and tablet bottom bar, in scroll order, with short labels. More stays pinned on the right. */
 const BOTTOM_NAV: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/', label: 'Overview', icon: <Gauge size={20} /> },
   { to: '/3d', label: '3D model', icon: <Box size={20} /> },
   { to: '/simulation', label: 'Simulation', icon: <Activity size={20} /> },
   { to: '/electrical', label: 'Electrical', icon: <Zap size={20} /> },
   { to: '/alarms', label: 'Alarms', icon: <ShieldAlert size={20} /> },
+  { to: '/beds', label: 'Beds', icon: <BedDouble size={20} /> },
+  { to: '/hvac', label: 'HVAC', icon: <Wind size={20} /> },
+  { to: '/medical-gas', label: 'Med gas', icon: <FlaskConical size={20} /> },
+  { to: '/water', label: 'Water', icon: <Droplets size={20} /> },
+  { to: '/lifts', label: 'Lifts', icon: <ArrowUpDown size={20} /> },
+  { to: '/fire', label: 'Fire', icon: <Flame size={20} /> },
+  { to: '/assets', label: 'Assets', icon: <Wrench size={20} /> },
+  { to: '/reports', label: 'Reports', icon: <FileBarChart size={20} /> },
+  { to: '/admin', label: 'Admin', icon: <Settings size={20} /> },
 ];
 
 export const NAV: { to: string; label: string; icon: ReactNode }[] = [
@@ -421,7 +430,7 @@ function SiteSelect({ className = '' }: { className?: string }) {
   );
 }
 
-/** Phone and tablet tab bar: the main pages, plus More on the right to open or close the side menu. */
+/** Phone and tablet tab bar: every page in a row that scrolls sideways (no scrollbar), with More pinned on the right to open or close the side menu. */
 function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: number; crit: boolean }>; drawer: boolean; setDrawer: (o: boolean) => void }) {
   const { twin, v } = useTwin();
   const loc = useLocation();
@@ -430,57 +439,82 @@ function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: 
     const act = twin.alarms.active();
     return { n: act.length, crit: act.some((a) => a.severity === 'critical') };
   }, [twin, v]);
-  const pinned = new Set(BOTTOM_NAV.map((n) => n.to));
-  const onMorePage = !pinned.has(loc.pathname);
-  const moreAlarm = NAV.filter((n) => !pinned.has(n.to))
-    .map((n) => counts[n.to])
-    .filter(Boolean);
-  const item = 'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 pt-1 text-[10.5px] font-medium leading-tight';
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: true });
+  const updateEdge = () => {
+    const el = scroller.current;
+    if (!el) return;
+    setEdge({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  };
+  // Keep the current page's tab in view, e.g. after opening a page from the side menu.
+  useEffect(() => {
+    const el = scroller.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    updateEdge();
+  }, [loc.pathname]);
+  useEffect(() => {
+    window.addEventListener('resize', updateEdge);
+    return () => window.removeEventListener('resize', updateEdge);
+  }, []);
+  const item = 'relative flex shrink-0 flex-col items-center justify-center gap-0.5 pt-1 text-[10.5px] font-medium leading-tight';
   return (
     <nav
       aria-label="Quick navigation"
       className="no-print fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_rgba(0,0,0,0.18)] backdrop-blur-md lg:hidden"
     >
-      <div className="mx-auto flex h-16 max-w-2xl items-stretch px-1">
-        {BOTTOM_NAV.map((n) => {
-          const badge = n.to === '/alarms' ? (activeAlarms.n ? activeAlarms : undefined) : counts[n.to];
-          return (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={() => setDrawer(false)} className={({ isActive }) => `${item} ${isActive && !drawer ? 'text-acc' : 'text-mute active:text-ink'}`}>
-              {({ isActive }) => (
-                <>
-                  {isActive && !drawer && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
-                  <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${isActive && !drawer ? 'bg-acc/14' : ''}`}>
-                    {n.icon}
-                    {badge && n.to === '/alarms' && (
-                      <span
-                        className={`absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full px-1 text-center font-mono text-[10px] font-bold leading-[16px] text-white ${badge.crit ? 'bg-crit' : 'bg-warn'}`}
-                      >
-                        {badge.n > 99 ? '99+' : badge.n}
+      <div className="flex h-16 items-stretch">
+        <div className="relative min-w-0 flex-1">
+          <div ref={scroller} onScroll={updateEdge} className="no-scrollbar flex h-full snap-x items-stretch overflow-x-auto overscroll-x-contain px-1">
+            {BOTTOM_NAV.map((n) => {
+              const badge = n.to === '/alarms' ? (activeAlarms.n ? activeAlarms : undefined) : counts[n.to];
+              return (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  end={n.to === '/'}
+                  onClick={() => setDrawer(false)}
+                  className={({ isActive }) => `${item} w-[64px] snap-start ${isActive && !drawer ? 'text-acc' : 'text-mute active:text-ink'}`}
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && !drawer && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
+                      <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${isActive && !drawer ? 'bg-acc/14' : ''}`}>
+                        {n.icon}
+                        {badge && n.to === '/alarms' && (
+                          <span
+                            className={`absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full px-1 text-center font-mono text-[10px] font-bold leading-[16px] text-white ${badge.crit ? 'bg-crit' : 'bg-warn'}`}
+                          >
+                            {badge.n > 99 ? '99+' : badge.n}
+                          </span>
+                        )}
+                        {badge && n.to !== '/alarms' && <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${badge.crit ? 'bg-crit' : 'bg-warn'}`} aria-hidden />}
                       </span>
-                    )}
-                    {badge && n.to !== '/alarms' && <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${badge.crit ? 'bg-crit' : 'bg-warn'}`} aria-hidden />}
-                  </span>
-                  <span className="max-w-full truncate px-0.5 max-[374px]:px-0 max-[374px]:text-[9.5px] max-[374px]:tracking-tight">{n.label}</span>
-                  {badge && <span className="sr-only">, {badge.n} active alarm(s)</span>}
-                </>
-              )}
-            </NavLink>
-          );
-        })}
+                      <span className="max-w-full truncate px-0.5">{n.label}</span>
+                      {badge && <span className="sr-only">, {badge.n} active alarm(s)</span>}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+          {/* Fades hint that the row scrolls */}
+          <span className={`pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-panel to-transparent transition-opacity ${edge.left ? 'opacity-100' : 'opacity-0'}`} aria-hidden />
+          <span
+            className={`pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-panel to-transparent transition-opacity ${edge.right ? 'opacity-100' : 'opacity-0'}`}
+            aria-hidden
+          />
+        </div>
         <button
           type="button"
-          className={`${item} ${drawer || onMorePage ? 'text-acc' : 'text-mute active:text-ink'}`}
-          aria-label={drawer ? 'Close side menu' : 'More pages: open side menu'}
+          className={`${item} w-[64px] border-l border-line ${drawer ? 'text-acc' : 'text-mute active:text-ink'}`}
+          aria-label={drawer ? 'Close side menu' : 'More: open side menu'}
           aria-expanded={drawer}
           aria-controls="side-menu"
           onClick={() => setDrawer(!drawer)}
         >
-          {(drawer || onMorePage) && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
-          <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${drawer || onMorePage ? 'bg-acc/14' : ''}`}>
+          {drawer && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
+          <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${drawer ? 'bg-acc/14' : ''}`}>
             {drawer ? <X size={20} /> : <MoreHorizontal size={20} />}
-            {!drawer && moreAlarm.length > 0 && (
-              <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${moreAlarm.some((c) => c.crit) ? 'bg-crit' : 'bg-warn'}`} aria-hidden />
-            )}
           </span>
           <span>{drawer ? 'Close' : 'More'}</span>
         </button>
