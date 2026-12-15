@@ -10,6 +10,7 @@ import {
   FileBarChart,
   Flame,
   Gauge,
+  Menu,
   MoreHorizontal,
   UserRound,
   PanelLeftClose,
@@ -344,10 +345,15 @@ export default function Layout({ children }: { children: ReactNode }) {
         <SimBanner />
         <GlobalDrill />
         <header className="no-print flex items-center gap-2 border-b border-line bg-panel px-3 py-2 lg:flex-wrap">
-          <Link to="/" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-acc/40 bg-acc/12 text-acc lg:hidden" title={`${HOSPITAL.shortName} twin`}>
-            <ClipboardList size={18} aria-hidden />
-            <span className="sr-only">{HOSPITAL.shortName} twin, overview</span>
-          </Link>
+          <button
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line hover:border-acc lg:hidden"
+            aria-label={drawer ? 'Close side menu' : 'Open side menu'}
+            aria-expanded={drawer}
+            aria-controls="side-menu"
+            onClick={() => setDrawer(!drawer)}
+          >
+            <Menu size={18} />
+          </button>
           <button
             className="hidden h-10 w-10 items-center justify-center rounded-md border border-line text-mute hover:text-ink lg:flex"
             aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'}
