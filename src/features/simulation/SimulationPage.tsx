@@ -117,7 +117,7 @@ export default function SimulationPage() {
         right={!canRun && <Pill tone="warn">Your role can view runs but not start them</Pill>}
       />
 
-      <div className="grid gap-3 xl:grid-cols-[380px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[380px_minmax(0,1fr)]">
         <Panel title="Scenario">
           <div className="space-y-3">
             <Field label="Scenario">
@@ -164,7 +164,7 @@ export default function SimulationPage() {
             </p>
             <fieldset disabled={active}>
               <legend className="mb-1 text-[12.5px] text-mute">Additional fault injection {canRestricted ? '' : '(engineer or admin only)'}</legend>
-              <div className="grid gap-0.5">
+              <div className="grid grid-cols-1 gap-0.5">
                 {EXTRA_FAULTS.map((f) => {
                   const on = extra.some((x) => x.kind === f.kind && x.target === f.target);
                   return (
@@ -235,7 +235,7 @@ export default function SimulationPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Panel title="Simulation event timeline" right={rs ? 'run clock' : 'local time'}>
           <EventList events={rs ? rs.run.events : twin.events} runClock={rs ? rs.run.startT : undefined} max={150} />
         </Panel>
@@ -246,7 +246,7 @@ export default function SimulationPage() {
         <DepartmentImpact />
       </Panel>
 
-      <div className="grid gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <Panel title="Scenario outcome">
           <Outcome />
         </Panel>
@@ -289,7 +289,7 @@ export default function SimulationPage() {
       </div>
 
       <Panel title="Simulation parameters in use" right="configurable demonstration values, not equipment data">
-        <div className="grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2 xl:grid-cols-4">
           {[
             ['Generator crank time', `${twin.params.gen.crankS} s`],
             ['Start attempts', `${twin.params.gen.maxStartAttempts}`],

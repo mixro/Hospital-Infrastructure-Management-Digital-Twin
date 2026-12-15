@@ -35,7 +35,7 @@ export default function LiftsPage() {
         <Kpi label="No supply" value={ls.filter((l) => l.st === 'NO_POWER').length} sub="on the normal supply only" tone={ls.some((l) => l.st === 'NO_POWER') ? 'warn' : 'ok'} />
         <Kpi label="Trips this run" value={ls.reduce((n, l) => n + l.trips, 0)} />
       </div>
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Shaft view" right="car position updates every tick">
           <Schematic w={860} h={440} label="Lift shafts">
             {FLOORS.map((f) => (

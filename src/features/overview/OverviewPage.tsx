@@ -112,7 +112,7 @@ export default function OverviewPage() {
         </ul>
       </Panel>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Panel title="Active alarms" right={<Link to="/alarms" className="text-acc">All alarms</Link>}>
           {active.length === 0 ? (
             <p className="text-[13px] text-mute">No active alarms.</p>
@@ -136,7 +136,7 @@ export default function OverviewPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <Panel title="Electrical load trend" right="kW, last 10 min (simulated clock)">
           <TrendChart series={[{ pointId: 'GRID.kw', label: 'Grid import' }, { pointId: 'ESS-DB.kw', label: 'Essential board' }, { pointId: 'GEN-1.kw', label: 'GEN-1' }, { pointId: 'GEN-2.kw', label: 'GEN-2' }]} unit="kW" />
           <p className="mt-1 text-[12px] text-mute">
@@ -154,7 +154,7 @@ export default function OverviewPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <Panel title="Utility availability">
           <ul className="space-y-1.5 text-[13px]">
             {util.map((u) => (
@@ -173,7 +173,7 @@ export default function OverviewPage() {
       </div>
 
       <Panel title="Floors and departments" right="quick navigation">
-        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {[...FLOORS].reverse().map((f) => (
             <div key={f.id} className="rounded-md border border-line bg-panel-2 p-2">
               <div className="mb-1 flex items-center justify-between">

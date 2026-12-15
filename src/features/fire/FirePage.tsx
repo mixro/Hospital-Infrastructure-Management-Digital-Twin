@@ -46,7 +46,7 @@ export default function FirePage() {
         <Kpi label="Fire pump FP-1" value={s.fpRunning ? 'Running' : s.fpAvailable ? 'Available' : 'No supply'} tone={!s.fpAvailable ? 'crit' : s.fpRunning ? 'sim' : 'ok'} />
         <Kpi label="Sprinkler main" value={`${fmtNum(s.mainPressureBar, 1)} bar`} tone={s.mainPressureBar < 6 ? 'warn' : 'ok'} />
       </div>
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Detection zones by floor" right="click a zone for detail">
           <div className="space-y-1.5">
             {ordered.map((fz) => {

@@ -318,3 +318,41 @@ h4 {
     transition: none;
   }
 }
+
+/* Phone and tablet side menu slides in from the left */
+.drawer-in > :first-child {
+  animation: drawerIn 0.18s ease-out;
+}
+.drawer-in > :last-child {
+  animation: fadeIn 0.18s ease-out;
+}
+@keyframes drawerIn {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-in > * {
+    animation: none;
+  }
+}
+@media (max-width: 1023.98px) {
+  /* Room for the bottom tab bar when the page scrolls to an element */
+  html {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* Scroll boxes anchor absolutely positioned children (such as screen-reader-only
+   labels inside wide tables), so those children scroll with the box instead of
+   widening the page on phones. Base layer, so any position utility still wins. */
+@layer base {
+  :where(.overflow-x-auto, .overflow-auto) {
+    position: relative;
+  }
+}

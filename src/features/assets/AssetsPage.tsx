@@ -120,7 +120,7 @@ function Register() {
     );
   };
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_400px]">
       <Panel
         title="Asset register"
         pad={false}
@@ -260,7 +260,7 @@ function NewWorkOrder({ asset }: { asset: Asset }) {
     }
   };
   return (
-    <form onSubmit={submit} className="mt-2 grid gap-2 rounded-md border border-line p-2">
+    <form onSubmit={submit} className="mt-2 grid grid-cols-1 gap-2 rounded-md border border-line p-2">
       <Field label="Reported fault">
         <input className={inputCls} value={fault} maxLength={120} onChange={(e) => setFault(e.target.value)} placeholder="What was observed" />
       </Field>
@@ -518,7 +518,7 @@ function Dashboard() {
       <Empty>{empty}</Empty>
     );
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
       <Panel title="Overdue" right={`${overdue.length}`}>
         <List list={overdue} empty="Nothing overdue." />
       </Panel>
@@ -565,7 +565,7 @@ function Dashboard() {
         </ul>
       </Panel>
       <Panel title="Critical assets (criticality 5)">
-        <ul className="grid gap-1 text-[13px] sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-1 text-[13px] sm:grid-cols-2">
           {ASSETS.filter((a) => a.criticality === 5).map((a) => {
             const st = assetState(twin, a.id);
             const mm = m.assetMaintenance(a.id);

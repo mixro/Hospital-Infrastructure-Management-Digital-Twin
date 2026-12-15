@@ -191,7 +191,7 @@ export function PageHeader({ title, sub, right }: { title: string; sub?: ReactNo
   return (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="flex items-center gap-2.5 text-[28px] text-ink">
+        <h1 className="flex items-center gap-2.5 text-[23px] text-ink sm:text-[28px]">
           {I && (
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-acc/40 bg-acc/12 text-acc">
               <I size={19} aria-hidden />
@@ -199,7 +199,7 @@ export function PageHeader({ title, sub, right }: { title: string; sub?: ReactNo
           )}
           {title}
         </h1>
-        {sub && <p className="mt-1 max-w-[80ch] text-[13.5px] text-mute">{sub}</p>}
+        {sub && <p className="mt-1 max-w-[80ch] text-[13px] text-mute sm:text-[13.5px]">{sub}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {right}

@@ -332,12 +332,12 @@ export default function CommandView() {
 
   return (
     <Panel title="Live infrastructure command view" right={<SourceBadge source="simulated" />} className="cmd-view overflow-hidden">
-      <div className="grid items-center gap-4 xl:grid-cols-[220px_minmax(0,1fr)_240px]">
+      <div className="grid grid-cols-1 items-center gap-4 xl:grid-cols-[220px_minmax(0,1fr)_240px]">
         <HealthGauge score={m.score} status={m.worstSt} stats={m.stats} />
         <div className="min-w-0 overflow-x-auto">
           <Topology nodes={m.nodes} edges={m.edges} />
         </div>
-        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
           <Trace twin={twin} pointId="GRID.kw" label="Site import" icon={Building2} color="#5b9dff" />
           <Trace twin={twin} pointId="CH-1.chw_supply" label="Chilled water supply" icon={Thermometer} color="#38bdf8" />
           <Trace twin={twin} pointId="O2-VIE.line" label="Oxygen line pressure" icon={FlaskConical} color="#a78bfa" />

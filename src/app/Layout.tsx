@@ -10,7 +10,8 @@ import {
   FileBarChart,
   Flame,
   Gauge,
-  Menu,
+  MoreHorizontal,
+  UserRound,
   PanelLeftClose,
   PanelLeftOpen,
   Moon,
@@ -41,6 +42,15 @@ import { DrillBanner } from '@/features/fire/FirePage';
 import { SubsystemIcon } from '@/ui/icons';
 import { useLayout } from '@/store/layoutStore';
 import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
+
+/** Pages pinned to the phone and tablet bottom bar; everything else is under More. */
+const BOTTOM_NAV: { to: string; label: string; icon: ReactNode }[] = [
+  { to: '/', label: 'Overview', icon: <Gauge size={20} /> },
+  { to: '/3d', label: '3D model', icon: <Box size={20} /> },
+  { to: '/beds', label: 'Beds', icon: <BedDouble size={20} /> },
+  { to: '/electrical', label: 'Electrical', icon: <Zap size={20} /> },
+  { to: '/alarms', label: 'Alarms', icon: <ShieldAlert size={20} /> },
+];
 
 export const NAV: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/', label: 'Overview', icon: <Gauge size={17} /> },
@@ -117,7 +127,7 @@ function SystemStatus() {
   }, [twin, v]);
   const tone = statusTone[status];
   return (
-    <span className={`hidden items-center gap-1.5 text-[13px] md:inline-flex ${toneText[tone]}`} title="Worst active alarm severity across all subsystems">
+    <span className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] lg:inline-flex ${toneText[tone]}`} title="Worst active alarm severity across all subsystems">
       <ToneIcon tone={tone} /> System {status === 'normal' ? 'normal' : status}
     </span>
   );
@@ -143,7 +153,7 @@ function Notifications() {
     prevCrit.current = crit;
   }, [crit]);
   return (
-    <div className="relative">
+    <div className="relative shrink-0">
       <button
         className="relative flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc"
         aria-label={`Notifications: ${act.length} active alarms`}
@@ -156,7 +166,7 @@ function Notifications() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-[min(380px,90vw)] rounded-md border border-line bg-panel shadow-xl">
+        <div className="fixed inset-x-3 top-16 z-40 rounded-md border border-line bg-panel shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[380px]">
           <div className="flex items-center justify-between border-b border-line px-3 py-2 text-[13px]">
             <b>Active alarms ({act.length})</b>
             <Link to="/alarms" className="text-acc" onClick={() => setOpen(false)}>
@@ -194,11 +204,18 @@ function UserMenu() {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
-      <button className="flex min-h-10 items-center gap-2 rounded-md border border-line px-2.5 text-[13px] hover:border-acc" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="hidden text-mute sm:inline">Role:</span> {ROLE_LABEL[role]} <ChevronDown size={14} />
+      <button
+        className="flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2.5 text-[13px] hover:border-acc sm:gap-2"
+        aria-expanded={open}
+        aria-label={`Role: ${ROLE_LABEL[role]}`}
+        title={`Role: ${ROLE_LABEL[role]}`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <UserRound size={16} className="sm:hidden" aria-hidden />
+        <span className="hidden text-mute lg:inline">Role:</span> <span className="sr-only whitespace-nowrap sm:not-sr-only">{ROLE_LABEL[role]}</span> <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-72 rounded-md border border-line bg-panel p-2 shadow-xl">
+        <div className="absolute right-0 z-40 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-md border border-line bg-panel p-2 shadow-xl">
           <p className="mb-2 rounded bg-warn/10 p-2 text-[12px] text-warn">Demo roles only. This frontend-only build checks permissions in the browser, so it is not a security control.</p>
           {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
             <button
@@ -224,7 +241,7 @@ function Toast() {
   return (
     <div
       role="alert"
-      className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-[13.5px] shadow-xl ${toast.tone === 'error' ? 'border-crit bg-[#3a1717] text-white' : 'border-ok bg-[#143325] text-white'}`}
+      className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-[70] max-w-[calc(100vw-1.5rem)] -translate-x-1/2 lg:bottom-4 rounded-md border px-4 py-2 text-[13.5px] shadow-xl ${toast.tone === 'error' ? 'border-crit bg-[#3a1717] text-white' : 'border-ok bg-[#143325] text-white'}`}
     >
       {toast.text}
     </div>
@@ -241,6 +258,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const slim = useLayout((s) => s.sidebar);
   const toggleSidebar = useLayout((s) => s.toggleSidebar);
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawer]);
   const navList = (rail: boolean) => (
     <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
       {NAV.map((n) => (
@@ -299,26 +322,32 @@ export default function Layout({ children }: { children: ReactNode }) {
         </button>
       </aside>
       {drawer && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
-          <div className="w-64 overflow-y-auto border-r border-line bg-panel">
+        <div id="side-menu" className="drawer-in fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Side menu">
+          <div className="flex w-[min(17rem,82vw)] flex-col overflow-y-auto border-r border-line bg-panel shadow-2xl">
             <div className="flex items-center justify-between pr-2">
               <Brand />
               <button aria-label="Close menu" className="p-2" onClick={() => setDrawer(false)}>
                 <X size={18} />
               </button>
             </div>
+            <label className="mx-2 mt-2 flex items-center gap-2 text-[13px] sm:hidden">
+              <Building2 size={16} className="shrink-0 text-mute" aria-hidden />
+              <span className="sr-only">Site</span>
+              <SiteSelect className="w-full" />
+            </label>
             {navList(false)}
           </div>
-          <button aria-label="Close menu" className="flex-1 bg-black/50" onClick={() => setDrawer(false)} />
+          <button aria-label="Close menu" className="flex-1 bg-black/55 backdrop-blur-[1px]" onClick={() => setDrawer(false)} />
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
         <SimBanner />
         <GlobalDrill />
-        <header className="no-print flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
-          <button className="flex h-10 w-10 items-center justify-center rounded-md border border-line lg:hidden" aria-label="Open menu" onClick={() => setDrawer(true)}>
-            <Menu size={18} />
-          </button>
+        <header className="no-print flex items-center gap-2 border-b border-line bg-panel px-3 py-2 lg:flex-wrap">
+          <Link to="/" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-acc/40 bg-acc/12 text-acc lg:hidden" title={`${HOSPITAL.shortName} twin`}>
+            <ClipboardList size={18} aria-hidden />
+            <span className="sr-only">{HOSPITAL.shortName} twin, overview</span>
+          </Link>
           <button
             className="hidden h-10 w-10 items-center justify-center rounded-md border border-line text-mute hover:text-ink lg:flex"
             aria-label={slim ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -327,25 +356,20 @@ export default function Layout({ children }: { children: ReactNode }) {
           >
             {slim ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="hidden items-center gap-2 text-[13px] sm:flex">
             <Building2 size={16} className="text-mute" aria-hidden />
             <span className="sr-only">Site</span>
-            <select className="min-h-10 rounded-md border border-line bg-panel-2 px-2 text-[13.5px]" defaultValue={HOSPITAL.sites[0].id} aria-label="Hospital site">
-              {HOSPITAL.sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {HOSPITAL.shortName} · {s.name}
-                </option>
-              ))}
-            </select>
+            <SiteSelect />
           </label>
           <Pill tone="sim">Demo data</Pill>
           <SystemStatus />
           <LiveTicker />
-          <span className="ml-auto hidden font-mono text-[12.5px] text-mute md:inline" title="Simulated clock, shown in your time zone">
+          <span className="ml-auto hidden whitespace-nowrap font-mono text-[12.5px] text-mute lg:inline" title="Simulated clock, shown in your time zone">
             {fmtTime(twin.iso(), tz)} {tz}
           </span>
+          <span className="flex-1 lg:hidden" aria-hidden />
           <button
-            className="flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line hover:border-acc"
             aria-label="Toggle light or dark theme"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           >
@@ -357,10 +381,11 @@ export default function Layout({ children }: { children: ReactNode }) {
         <main key={loc.pathname} className="min-w-0 flex-1 p-3 md:p-4">
           {children}
         </main>
-        <footer className="no-print border-t border-line px-4 py-2 text-[12px] text-faint">
+        <footer className="no-print border-t border-line px-4 py-3 text-[12px] text-faint">
           {HOSPITAL.name} is fictional. All values are simulated demonstration data, not engineering, clinical or regulatory guidance. Monitoring and simulation only: no control of real equipment.
         </footer>
       </div>
+      <BottomNav counts={counts} drawer={drawer} setDrawer={setDrawer} />
       <Toast />
       <AlarmToasts />
     </div>
@@ -375,5 +400,85 @@ function Brand() {
       </span>
       <span className="block text-[12px] text-mute">Infrastructure digital twin · fictional site</span>
     </Link>
+  );
+}
+
+function SiteSelect({ className = '' }: { className?: string }) {
+  return (
+    <select className={`min-h-10 rounded-md border border-line bg-panel-2 px-2 text-[13.5px] ${className}`} defaultValue={HOSPITAL.sites[0].id} aria-label="Hospital site">
+      {HOSPITAL.sites.map((s) => (
+        <option key={s.id} value={s.id}>
+          {HOSPITAL.shortName} · {s.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Phone and tablet tab bar: the main pages, plus More on the right to open or close the side menu. */
+function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: number; crit: boolean }>; drawer: boolean; setDrawer: (o: boolean) => void }) {
+  const { twin, v } = useTwin();
+  const loc = useLocation();
+  const activeAlarms = useMemo(() => {
+    void v;
+    const act = twin.alarms.active();
+    return { n: act.length, crit: act.some((a) => a.severity === 'critical') };
+  }, [twin, v]);
+  const pinned = new Set(BOTTOM_NAV.map((n) => n.to));
+  const onMorePage = !pinned.has(loc.pathname);
+  const moreAlarm = NAV.filter((n) => !pinned.has(n.to))
+    .map((n) => counts[n.to])
+    .filter(Boolean);
+  const item = 'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 pt-1 text-[10.5px] font-medium leading-tight';
+  return (
+    <nav
+      aria-label="Quick navigation"
+      className="no-print fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_rgba(0,0,0,0.18)] backdrop-blur-md lg:hidden"
+    >
+      <div className="mx-auto flex h-16 max-w-2xl items-stretch px-1">
+        {BOTTOM_NAV.map((n) => {
+          const badge = n.to === '/alarms' ? (activeAlarms.n ? activeAlarms : undefined) : counts[n.to];
+          return (
+            <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={() => setDrawer(false)} className={({ isActive }) => `${item} ${isActive && !drawer ? 'text-acc' : 'text-mute active:text-ink'}`}>
+              {({ isActive }) => (
+                <>
+                  {isActive && !drawer && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
+                  <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${isActive && !drawer ? 'bg-acc/14' : ''}`}>
+                    {n.icon}
+                    {badge && n.to === '/alarms' && (
+                      <span
+                        className={`absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full px-1 text-center font-mono text-[10px] font-bold leading-[16px] text-white ${badge.crit ? 'bg-crit' : 'bg-warn'}`}
+                      >
+                        {badge.n > 99 ? '99+' : badge.n}
+                      </span>
+                    )}
+                    {badge && n.to !== '/alarms' && <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${badge.crit ? 'bg-crit' : 'bg-warn'}`} aria-hidden />}
+                  </span>
+                  <span className="max-w-full truncate px-0.5">{n.label}</span>
+                  {badge && <span className="sr-only">, {badge.n} active alarm(s)</span>}
+                </>
+              )}
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          className={`${item} ${drawer || onMorePage ? 'text-acc' : 'text-mute active:text-ink'}`}
+          aria-label={drawer ? 'Close side menu' : 'More pages: open side menu'}
+          aria-expanded={drawer}
+          aria-controls="side-menu"
+          onClick={() => setDrawer(!drawer)}
+        >
+          {(drawer || onMorePage) && <span className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
+          <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${drawer || onMorePage ? 'bg-acc/14' : ''}`}>
+            {drawer ? <X size={20} /> : <MoreHorizontal size={20} />}
+            {!drawer && moreAlarm.length > 0 && (
+              <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${moreAlarm.some((c) => c.crit) ? 'bg-crit' : 'bg-warn'}`} aria-hidden />
+            )}
+          </span>
+          <span>{drawer ? 'Close' : 'More'}</span>
+        </button>
+      </div>
+    </nav>
   );
 }

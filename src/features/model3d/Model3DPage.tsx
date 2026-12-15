@@ -129,7 +129,7 @@ export default function Model3DPage() {
         sub="Schematic, not architectural. Go Inside for cut-away floor plans with rooms, beds and every modelled component where it is installed; everything is keyed to the same IDs as alarms, diagrams and the asset register. Colours follow live simulated status; every state is also written in text."
         right={<SimBadge />}
       />
-      <div className={`grid items-start gap-3 ${wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_380px]'}`}>
+      <div className={`grid grid-cols-1 items-start gap-3 ${wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_380px]'}`}>
         <Panel
           title="Building"
           pad={false}
@@ -179,7 +179,7 @@ export default function Model3DPage() {
             </div>
           }
         >
-          <div className={`relative bg-[#0b1220] ${wide ? 'h-[calc(100vh-11rem)] min-h-[600px]' : 'h-[600px]'}`}>
+          <div className={`relative bg-[#0b1220] ${wide ? 'h-[calc(100dvh-11rem)] min-h-[420px] sm:min-h-[600px]' : 'h-[460px] sm:h-[600px]'}`}>
             {gl ? (
               <ErrorBoundary>
                 <Building
@@ -204,7 +204,7 @@ export default function Model3DPage() {
                 3D needs WebGL, which this browser does not provide. Every department and its status is listed under “Floors & departments”.
               </div>
             )}
-            <div className="pointer-events-none absolute left-2 top-2 rounded bg-black/60 px-2 py-1 text-[11.5px] text-white">
+            <div className={`pointer-events-none absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded bg-black/60 px-2 py-1 text-[11.5px] text-white ${inside ? 'hidden md:block' : ''}`}>
               {mode === 'exterior'
                 ? 'Window lighting follows live power and alarms · click the building for a department'
                 : inside
@@ -225,7 +225,7 @@ export default function Model3DPage() {
                 ))}
               </div>
             )}
-            <div className="absolute bottom-2 left-2 flex max-w-[calc(100%-9rem)] flex-wrap gap-x-3 gap-y-1 rounded bg-black/65 px-2 py-1 text-[11.5px] text-white">
+            <div className="absolute bottom-2 left-2 flex max-h-[45%] max-w-[calc(100%-9rem)] overflow-y-auto flex-wrap gap-x-3 gap-y-1 rounded bg-black/65 px-2 py-1 text-[11.5px] text-white">
               {inside &&
                 SUBSYSTEM_MARKERS.map((m) => (
                   <span key={m.id} className="flex items-center gap-1">
@@ -295,7 +295,7 @@ export default function Model3DPage() {
             )}
           </div>
         </Panel>
-        <div className={wide ? 'grid items-start gap-3 lg:grid-cols-3' : 'space-y-3'}>
+        <div className={wide ? 'grid grid-cols-1 items-start gap-3 lg:grid-cols-3' : 'space-y-3'}>
           <EquipmentFinder twin={twin} selected={sel?.kind === 'asset' ? sel.id : null} onLocate={locate} />
           <Panel storeKey="selection" title={sel?.kind === 'asset' ? 'Selected equipment' : 'Selected department'}>
             {!sel ? (
@@ -339,7 +339,7 @@ export default function Model3DPage() {
         </div>
       </div>
       <Panel title="Floors & departments" right="text equivalent of the 3D view">
-        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {[...FLOORS].reverse().map((f) => (
             <div key={f.id} className="rounded-md border border-line p-2">
               <div className="mb-1 font-display font-semibold">

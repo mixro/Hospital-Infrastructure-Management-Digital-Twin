@@ -57,7 +57,7 @@ function Users() {
   const role = useTwinStore((s) => s.role);
   const setRole = useTwinStore((s) => s.setRole);
   return (
-    <div className="grid items-start gap-3 xl:grid-cols-[420px_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[420px_minmax(0,1fr)]">
       <Panel title="Demo users" pad={false}>
         <ul>
           {ROLES.map((r) => (
@@ -165,7 +165,7 @@ function Structure() {
         <p className="text-[13px] text-mute">
           {HOSPITAL.sites.length} site · {HOSPITAL.sites[0].buildings.length} building · {FLOORS.length} floors · {DEPARTMENTS.length} departments · {WARDS.length} wards ({WARDS.reduce((n, w) => n + w.configuredBeds, 0)} beds) · {ROOMS.length} plant rooms · {ASSETS.length} assets
         </p>
-        <div className="mt-2 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {[...FLOORS].reverse().map((f) => (
             <div key={f.id} className="rounded-md border border-line p-2 text-[13px]">
               <div className="font-display font-semibold">
@@ -263,7 +263,7 @@ function SimSettings() {
           e.preventDefault();
           save(draft);
         }}
-        className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3"
       >
         {PARAM_FIELDS.map((f) => {
           const k = f.path.join('.');
@@ -306,7 +306,7 @@ function Display() {
   const zones = ZONES.includes(tz) ? ZONES : [tz, ...ZONES];
   return (
     <Panel title="Display & time">
-      <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 max-w-2xl gap-3 sm:grid-cols-2">
         <Field label="Display time zone">
           <select className={inputCls} value={tz} onChange={(e) => setTz(e.target.value)}>
             {zones.map((z) => (
