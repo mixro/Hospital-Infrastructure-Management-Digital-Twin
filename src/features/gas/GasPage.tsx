@@ -29,7 +29,7 @@ export default function GasPage() {
         <Kpi label="Vacuum plant" value={s.vacPlantRunning ? 'Running' : 'Stopped'} sub={`reservoir ${fmtNum(s.vacReserveKpa)} kPa vac`} tone={s.vacPlantRunning ? 'ok' : 'warn'} />
         <Kpi label="Zones out of range" value={lowZones.length} sub={lowZones.map((z) => z.id).join(', ') || 'none'} tone={lowZones.length ? 'crit' : 'ok'} />
       </div>
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Supply schematic" right="sources → manifold → pipeline zones">
           <Schematic w={1000} h={440} label="Medical gas schematic">
             <SBox x={20} y={30} w={190} h={70} label="O2-VIE" lines={[`LOX ${fmtNum(s.vieLevelPct)}%`, s.source === 'VIE' ? 'supplying' : 'standby / empty']} tone={s.vieLevelPct < 15 ? 'crit' : s.vieLevelPct < 30 ? 'warn' : 'ok'} selected={sel === 'O2-VIE'} onClick={() => setSel('O2-VIE')} />
@@ -59,7 +59,7 @@ export default function GasPage() {
           <AssetDetail id={sel} compact />
         </Panel>
       </div>
-      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Panel title="Pipeline zones" right="illustrative alarm limits" pad={false}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-[13px]">
@@ -103,7 +103,7 @@ export default function GasPage() {
           </div>
         </Panel>
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Panel title="Oxygen pipeline pressure" right="bar">
           <TrendChart series={GAS_ZONES.map((z) => ({ pointId: `${z.id}.o2`, label: z.name }))} unit="bar" />
         </Panel>

@@ -49,7 +49,7 @@ export default function WaterPage() {
         <Kpi label="Pumps" value={`${s.pumps.filter((p) => p.running).length} running`} sub={bp.running ? 'booster on' : 'booster without supply'} tone={bp.running ? 'ok' : 'warn'} />
         <Kpi label="Zone alerts" value={lowP.length + leaks.length} sub={[...leaks.map((z) => `${z.id} leak`), ...lowP.map((z) => `${z.id} low P`)].join(', ') || 'none'} tone={lowP.some((z) => z.pressureBar < 1.2) ? 'crit' : lowP.length || leaks.length ? 'warn' : 'ok'} />
       </div>
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="Water schematic" right="mains → storage → transfer → roof tank → booster → zones">
           <Schematic w={1000} h={470} label="Water schematic">
             <SBox x={20} y={80} w={130} h={60} label="WM-1" lines={[s.mainsAvail ? `${fmtNum(s.mainsFlow, 1)} m³/h` : 'NO SUPPLY']} tone={s.mainsAvail ? 'ok' : 'warn'} selected={sel === 'WM-1'} onClick={() => setSel('WM-1')} />
@@ -109,7 +109,7 @@ export default function WaterPage() {
           </table>
         </div>
       </Panel>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Panel title="Tank levels" right="%">
           <TrendChart series={WATER.tanks.map((t) => ({ pointId: `${t.id}.level`, label: t.id }))} unit="%" domain={[0, 100]} />
         </Panel>

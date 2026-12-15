@@ -104,11 +104,11 @@ export default function ElectricalPage() {
         <SingleLineDiagram selected={sel} onSelect={setSel} />
       </Panel>
 
-      <div className="grid items-start gap-3 xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[400px_minmax(0,1fr)]">
         <Panel title="Selected equipment" right={sel && <span className="font-mono">{sel}</span>} className="xl:sticky xl:top-12">
           {sel ? <AssetDetail id={sel} /> : null}
         </Panel>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {s.gens.map((g) => {
           const spec = twin.elec.genSpec(g.id);
           const node = twin.elec.g.byId.get(g.id)!;
@@ -198,7 +198,7 @@ export default function ElectricalPage() {
       </div>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Panel title="Load by classification" right="served vs not served, kW">
           <Bars data={classData} keys={[{ key: 'served', label: 'Served', color: '#3fbf7f' }, { key: 'unserved', label: 'Not served', color: '#ef5350' }]} stacked unit="kW" />
         </Panel>

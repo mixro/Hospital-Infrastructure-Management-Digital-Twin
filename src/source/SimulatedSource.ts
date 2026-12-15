@@ -1,7 +1,7 @@
 import { can } from '@/domain/permissions';
 import type { AuditEntry, DemoUser, Permission } from '@/domain/types';
 import { TwinEngine } from '@/engine/engine';
-import type { ClockState, Command, CommandResult, TwinSource } from './TwinSource';
+import { MAX_SPEED, type ClockState, type Command, type CommandResult, type TwinSource } from './TwinSource';
 
 const DT = 0.5;
 const INTERVAL_MS = 200;
@@ -130,7 +130,7 @@ export class SimulatedSource implements TwinSource {
         this.clock.playing = true;
         break;
       case 'setSpeed':
-        this.clock.speed = Math.max(1, Math.min(50, cmd.speed));
+        this.clock.speed = Math.max(1, Math.min(MAX_SPEED, cmd.speed));
         break;
       case 'setMode':
         t.mode = cmd.mode;

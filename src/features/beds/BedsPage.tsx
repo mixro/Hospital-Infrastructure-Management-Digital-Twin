@@ -196,7 +196,7 @@ export default function BedsPage() {
         </div>
       </Panel>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
         <Panel
           title={`${ward.name} · bed layout`}
           storeKey="bed-layout"
@@ -231,7 +231,7 @@ export default function BedsPage() {
         <Panel title="Bed details">{bed ? <BedEditor bed={bed} onDone={() => undefined} /> : <Empty>Select a bed to see its operational status.</Empty>}</Panel>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Panel title="Occupancy by ward" right="% of operational beds">
           <Bars data={rows.map((w) => ({ name: w.id, occupancy: Math.round(w.counts.occupancyPct) }))} keys={[{ key: 'occupancy', label: 'Occupancy' }]} unit="%" height={260} />
         </Panel>

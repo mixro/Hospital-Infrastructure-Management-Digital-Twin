@@ -30,7 +30,7 @@ export default function HvacPage() {
         <Kpi label="AHUs running" value={`${ahuOn} / ${s.ahus.length}`} tone={ahuOn < s.ahus.length ? 'warn' : 'ok'} />
         <Kpi label="Zones out of band" value={outBand.length} sub={outBand.map((a) => a.id).join(', ') || 'none'} tone={outBand.length ? 'warn' : 'ok'} />
       </div>
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel title="HVAC schematic" right="chilled water plant → AHUs → zones">
           <Schematic w={1000} h={470} label="HVAC schematic">
             {CHILLERS.map((c, i) => {
@@ -110,7 +110,7 @@ export default function HvacPage() {
           </table>
         </div>
       </Panel>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <Panel title="Zone temperatures" right="°C, last 10 min">
           <TrendChart series={AHUS.map((a) => ({ pointId: `${a.id}.room`, label: a.zone.name }))} unit="°C" />
         </Panel>

@@ -302,7 +302,7 @@ const REPORTS: Report[] = [
           { label: 'Session time to acknowledge', value: ackMin === null ? '–' : `${fmtNum(ackMin, 1)} min`, sub: 'simulated clock' },
         ],
         chart: (
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <Bars
               data={days.map((d) => ({ name: short(d.date), c: d.alarms.critical, w: d.alarms.warning, i: d.alarms.info }))}
               stacked
@@ -381,7 +381,7 @@ export default function ReportsPage() {
         title="Reports & analytics"
         sub="Filterable reports with CSV export and a printable layout. Each report states whether it comes from synthetic history, synthetic records or this session's simulated twin."
       />
-      <div className="grid items-start gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav className="no-print rounded-md border border-line bg-panel p-1.5" aria-label="Reports">
           {REPORTS.map((r) => (
             <button

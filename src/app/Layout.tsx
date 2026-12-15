@@ -11,6 +11,8 @@ import {
   Flame,
   Gauge,
   Menu,
+  MoreHorizontal,
+  UserRound,
   PanelLeftClose,
   PanelLeftOpen,
   Moon,
@@ -38,9 +40,28 @@ import { getModel } from '@/engine/subsystems';
 import type { FireModel } from '@/engine/subsystems/fire';
 import { FIRE_ZONES } from '@/seed/subsystemAssets';
 import { DrillBanner } from '@/features/fire/FirePage';
+import SpeedControl from '@/features/simulation/SpeedControl';
 import { SubsystemIcon } from '@/ui/icons';
 import { useLayout } from '@/store/layoutStore';
 import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
+
+/** Every page on the phone and tablet bottom bar, in scroll order, with short labels. More stays pinned on the right. */
+const BOTTOM_NAV: { to: string; label: string; icon: ReactNode }[] = [
+  { to: '/', label: 'Overview', icon: <Gauge size={20} /> },
+  { to: '/3d', label: '3D model', icon: <Box size={20} /> },
+  { to: '/simulation', label: 'Simulation', icon: <Activity size={20} /> },
+  { to: '/electrical', label: 'Electrical', icon: <Zap size={20} /> },
+  { to: '/alarms', label: 'Alarms', icon: <ShieldAlert size={20} /> },
+  { to: '/beds', label: 'Beds', icon: <BedDouble size={20} /> },
+  { to: '/hvac', label: 'HVAC', icon: <Wind size={20} /> },
+  { to: '/medical-gas', label: 'Med gas', icon: <FlaskConical size={20} /> },
+  { to: '/water', label: 'Water', icon: <Droplets size={20} /> },
+  { to: '/lifts', label: 'Lifts', icon: <ArrowUpDown size={20} /> },
+  { to: '/fire', label: 'Fire', icon: <Flame size={20} /> },
+  { to: '/assets', label: 'Assets', icon: <Wrench size={20} /> },
+  { to: '/reports', label: 'Reports', icon: <FileBarChart size={20} /> },
+  { to: '/admin', label: 'Admin', icon: <Settings size={20} /> },
+];
 
 export const NAV: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/', label: 'Overview', icon: <Gauge size={17} /> },
@@ -96,7 +117,8 @@ function SimBanner() {
             {rs.blocked ? ' (blocked)' : ''}
           </span>
         )}
-        <span>{playing ? `running ${source.clock.speed}×` : 'paused'}</span>
+        <span>{playing ? 'running' : 'paused'}</span>
+        <SpeedControl variant="banner" />
         <Link to="/simulation" className="underline">
           Controls
         </Link>
@@ -117,7 +139,7 @@ function SystemStatus() {
   }, [twin, v]);
   const tone = statusTone[status];
   return (
-    <span className={`hidden items-center gap-1.5 text-[13px] md:inline-flex ${toneText[tone]}`} title="Worst active alarm severity across all subsystems">
+    <span className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] lg:inline-flex ${toneText[tone]}`} title="Worst active alarm severity across all subsystems">
       <ToneIcon tone={tone} /> System {status === 'normal' ? 'normal' : status}
     </span>
   );
@@ -143,7 +165,7 @@ function Notifications() {
     prevCrit.current = crit;
   }, [crit]);
   return (
-    <div className="relative">
+    <div className="relative shrink-0">
       <button
         className="relative flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc"
         aria-label={`Notifications: ${act.length} active alarms`}
@@ -156,7 +178,7 @@ function Notifications() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-[min(380px,90vw)] rounded-md border border-line bg-panel shadow-xl">
+        <div className="fixed inset-x-3 top-16 z-40 rounded-md border border-line bg-panel shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[380px]">
           <div className="flex items-center justify-between border-b border-line px-3 py-2 text-[13px]">
             <b>Active alarms ({act.length})</b>
             <Link to="/alarms" className="text-acc" onClick={() => setOpen(false)}>
@@ -194,11 +216,18 @@ function UserMenu() {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
-      <button className="flex min-h-10 items-center gap-2 rounded-md border border-line px-2.5 text-[13px] hover:border-acc" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="hidden text-mute sm:inline">Role:</span> {ROLE_LABEL[role]} <ChevronDown size={14} />
+      <button
+        className="flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2.5 text-[13px] hover:border-acc sm:gap-2"
+        aria-expanded={open}
+        aria-label={`Role: ${ROLE_LABEL[role]}`}
+        title={`Role: ${ROLE_LABEL[role]}`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <UserRound size={16} className="sm:hidden" aria-hidden />
+        <span className="hidden text-mute lg:inline">Role:</span> <span className="sr-only whitespace-nowrap sm:not-sr-only">{ROLE_LABEL[role]}</span> <ChevronDown size={14} />
       </button>
       {open && (
-        <div className="absolute right-0 z-40 mt-2 w-72 rounded-md border border-line bg-panel p-2 shadow-xl">
+        <div className="absolute right-0 z-40 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-md border border-line bg-panel p-2 shadow-xl">
           <p className="mb-2 rounded bg-warn/10 p-2 text-[12px] text-warn">Demo roles only. This frontend-only build checks permissions in the browser, so it is not a security control.</p>
           {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
             <button
@@ -224,7 +253,7 @@ function Toast() {
   return (
     <div
       role="alert"
-      className={`fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border px-4 py-2 text-[13.5px] shadow-xl ${toast.tone === 'error' ? 'border-crit bg-[#3a1717] text-white' : 'border-ok bg-[#143325] text-white'}`}
+      className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-[70] max-w-[calc(100vw-1.5rem)] -translate-x-1/2 lg:bottom-4 rounded-md border px-4 py-2 text-[13.5px] shadow-xl ${toast.tone === 'error' ? 'border-crit bg-[#3a1717] text-white' : 'border-ok bg-[#143325] text-white'}`}
     >
       {toast.text}
     </div>
@@ -241,6 +270,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const slim = useLayout((s) => s.sidebar);
   const toggleSidebar = useLayout((s) => s.toggleSidebar);
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawer]);
   const navList = (rail: boolean) => (
     <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
       {NAV.map((n) => (
@@ -299,24 +334,35 @@ export default function Layout({ children }: { children: ReactNode }) {
         </button>
       </aside>
       {drawer && (
-        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true">
-          <div className="w-64 overflow-y-auto border-r border-line bg-panel">
+        <div id="side-menu" className="drawer-in fixed inset-x-0 top-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Side menu">
+          <div className="flex w-[min(17rem,82vw)] flex-col overflow-y-auto border-r border-line bg-panel shadow-2xl">
             <div className="flex items-center justify-between pr-2">
               <Brand />
               <button aria-label="Close menu" className="p-2" onClick={() => setDrawer(false)}>
                 <X size={18} />
               </button>
             </div>
+            <label className="mx-2 mt-2 flex items-center gap-2 text-[13px] sm:hidden">
+              <Building2 size={16} className="shrink-0 text-mute" aria-hidden />
+              <span className="sr-only">Site</span>
+              <SiteSelect className="w-full" />
+            </label>
             {navList(false)}
           </div>
-          <button aria-label="Close menu" className="flex-1 bg-black/50" onClick={() => setDrawer(false)} />
+          <button aria-label="Close menu" className="flex-1 bg-black/55 backdrop-blur-[1px]" onClick={() => setDrawer(false)} />
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
         <SimBanner />
         <GlobalDrill />
-        <header className="no-print flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
-          <button className="flex h-10 w-10 items-center justify-center rounded-md border border-line lg:hidden" aria-label="Open menu" onClick={() => setDrawer(true)}>
+        <header className="no-print flex items-center gap-2 border-b border-line bg-panel px-3 py-2 lg:flex-wrap">
+          <button
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line hover:border-acc lg:hidden"
+            aria-label={drawer ? 'Close side menu' : 'Open side menu'}
+            aria-expanded={drawer}
+            aria-controls="side-menu"
+            onClick={() => setDrawer(!drawer)}
+          >
             <Menu size={18} />
           </button>
           <button
@@ -327,25 +373,20 @@ export default function Layout({ children }: { children: ReactNode }) {
           >
             {slim ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
-          <label className="flex items-center gap-2 text-[13px]">
+          <label className="hidden items-center gap-2 text-[13px] sm:flex">
             <Building2 size={16} className="text-mute" aria-hidden />
             <span className="sr-only">Site</span>
-            <select className="min-h-10 rounded-md border border-line bg-panel-2 px-2 text-[13.5px]" defaultValue={HOSPITAL.sites[0].id} aria-label="Hospital site">
-              {HOSPITAL.sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {HOSPITAL.shortName} · {s.name}
-                </option>
-              ))}
-            </select>
+            <SiteSelect />
           </label>
           <Pill tone="sim">Demo data</Pill>
           <SystemStatus />
           <LiveTicker />
-          <span className="ml-auto hidden font-mono text-[12.5px] text-mute md:inline" title="Simulated clock, shown in your time zone">
+          <span className="ml-auto hidden whitespace-nowrap font-mono text-[12.5px] text-mute lg:inline" title="Simulated clock, shown in your time zone">
             {fmtTime(twin.iso(), tz)} {tz}
           </span>
+          <span className="flex-1 lg:hidden" aria-hidden />
           <button
-            className="flex h-10 w-10 items-center justify-center rounded-md border border-line hover:border-acc"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line hover:border-acc"
             aria-label="Toggle light or dark theme"
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           >
@@ -357,10 +398,11 @@ export default function Layout({ children }: { children: ReactNode }) {
         <main key={loc.pathname} className="min-w-0 flex-1 p-3 md:p-4">
           {children}
         </main>
-        <footer className="no-print border-t border-line px-4 py-2 text-[12px] text-faint">
+        <footer className="no-print border-t border-line px-4 py-3 text-[12px] text-faint">
           {HOSPITAL.name} is fictional. All values are simulated demonstration data, not engineering, clinical or regulatory guidance. Monitoring and simulation only: no control of real equipment.
         </footer>
       </div>
+      <BottomNav counts={counts} drawer={drawer} setDrawer={setDrawer} />
       <Toast />
       <AlarmToasts />
     </div>
@@ -375,5 +417,110 @@ function Brand() {
       </span>
       <span className="block text-[12px] text-mute">Infrastructure digital twin · fictional site</span>
     </Link>
+  );
+}
+
+function SiteSelect({ className = '' }: { className?: string }) {
+  return (
+    <select className={`min-h-10 rounded-md border border-line bg-panel-2 px-2 text-[13.5px] ${className}`} defaultValue={HOSPITAL.sites[0].id} aria-label="Hospital site">
+      {HOSPITAL.sites.map((s) => (
+        <option key={s.id} value={s.id}>
+          {HOSPITAL.shortName} · {s.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** Phone and tablet tab bar: every page in a row that scrolls sideways (no scrollbar), with More pinned on the right to open or close the side menu. */
+function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: number; crit: boolean }>; drawer: boolean; setDrawer: (o: boolean) => void }) {
+  const { twin, v } = useTwin();
+  const loc = useLocation();
+  const activeAlarms = useMemo(() => {
+    void v;
+    const act = twin.alarms.active();
+    return { n: act.length, crit: act.some((a) => a.severity === 'critical') };
+  }, [twin, v]);
+  const scroller = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: true });
+  const updateEdge = () => {
+    const el = scroller.current;
+    if (!el) return;
+    setEdge({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  };
+  // Keep the current page's tab in view, e.g. after opening a page from the side menu.
+  useEffect(() => {
+    const el = scroller.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    el?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    updateEdge();
+  }, [loc.pathname]);
+  useEffect(() => {
+    window.addEventListener('resize', updateEdge);
+    return () => window.removeEventListener('resize', updateEdge);
+  }, []);
+  const item = 'relative flex shrink-0 flex-col items-center justify-center gap-0.5 pt-1 text-[10.5px] font-medium leading-tight';
+  return (
+    <nav
+      aria-label="Quick navigation"
+      className="no-print fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_rgba(0,0,0,0.18)] backdrop-blur-md lg:hidden"
+    >
+      <div className="flex h-16 items-stretch">
+        <div className="relative min-w-0 flex-1">
+          <div ref={scroller} onScroll={updateEdge} className="no-scrollbar flex h-full snap-x items-stretch overflow-x-auto overscroll-x-contain px-1">
+            {BOTTOM_NAV.map((n) => {
+              const badge = n.to === '/alarms' ? (activeAlarms.n ? activeAlarms : undefined) : counts[n.to];
+              return (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  end={n.to === '/'}
+                  onClick={() => setDrawer(false)}
+                  className={({ isActive }) => `${item} w-[64px] snap-start ${isActive && !drawer ? 'text-acc' : 'text-mute active:text-ink'}`}
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && !drawer && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
+                      <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${isActive && !drawer ? 'bg-acc/14' : ''}`}>
+                        {n.icon}
+                        {badge && n.to === '/alarms' && (
+                          <span
+                            className={`absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full px-1 text-center font-mono text-[10px] font-bold leading-[16px] text-white ${badge.crit ? 'bg-crit' : 'bg-warn'}`}
+                          >
+                            {badge.n > 99 ? '99+' : badge.n}
+                          </span>
+                        )}
+                        {badge && n.to !== '/alarms' && <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${badge.crit ? 'bg-crit' : 'bg-warn'}`} aria-hidden />}
+                      </span>
+                      <span className="max-w-full truncate px-0.5">{n.label}</span>
+                      {badge && <span className="sr-only">, {badge.n} active alarm(s)</span>}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+          {/* Fades hint that the row scrolls */}
+          <span className={`pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-panel to-transparent transition-opacity ${edge.left ? 'opacity-100' : 'opacity-0'}`} aria-hidden />
+          <span
+            className={`pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-panel to-transparent transition-opacity ${edge.right ? 'opacity-100' : 'opacity-0'}`}
+            aria-hidden
+          />
+        </div>
+        <button
+          type="button"
+          className={`${item} w-[64px] border-l border-line ${drawer ? 'text-acc' : 'text-mute active:text-ink'}`}
+          aria-label={drawer ? 'Close side menu' : 'More: open side menu'}
+          aria-expanded={drawer}
+          aria-controls="side-menu"
+          onClick={() => setDrawer(!drawer)}
+        >
+          {drawer && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
+          <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${drawer ? 'bg-acc/14' : ''}`}>
+            {drawer ? <X size={20} /> : <MoreHorizontal size={20} />}
+          </span>
+          <span>{drawer ? 'Close' : 'More'}</span>
+        </button>
+      </div>
+    </nav>
   );
 }
