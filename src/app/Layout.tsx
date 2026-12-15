@@ -48,7 +48,7 @@ import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
 const BOTTOM_NAV: { to: string; label: string; icon: ReactNode }[] = [
   { to: '/', label: 'Overview', icon: <Gauge size={20} /> },
   { to: '/3d', label: '3D model', icon: <Box size={20} /> },
-  { to: '/beds', label: 'Beds', icon: <BedDouble size={20} /> },
+  { to: '/simulation', label: 'Simulation', icon: <Activity size={20} /> },
   { to: '/electrical', label: 'Electrical', icon: <Zap size={20} /> },
   { to: '/alarms', label: 'Alarms', icon: <ShieldAlert size={20} /> },
 ];
@@ -460,7 +460,7 @@ function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: 
                     )}
                     {badge && n.to !== '/alarms' && <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${badge.crit ? 'bg-crit' : 'bg-warn'}`} aria-hidden />}
                   </span>
-                  <span className="max-w-full truncate px-0.5">{n.label}</span>
+                  <span className="max-w-full truncate px-0.5 max-[374px]:px-0 max-[374px]:text-[9.5px] max-[374px]:tracking-tight">{n.label}</span>
                   {badge && <span className="sr-only">, {badge.n} active alarm(s)</span>}
                 </>
               )}
