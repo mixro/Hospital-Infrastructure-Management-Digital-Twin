@@ -12,6 +12,7 @@ import EventList from '../alarms/EventList';
 import { DepartmentImpact } from '../electrical/ElectricalPage';
 import SingleLineDiagram from '../electrical/SingleLineDiagram';
 import AssetDetail from '../assets/AssetDetail';
+import SpeedControl from './SpeedControl';
 
 const EXTRA_FAULTS: { kind: FaultKind; target: string; label: string }[] = [
   { kind: 'gen_fail_to_start', target: 'GEN-1', label: 'GEN-1 fails to start' },
@@ -150,17 +151,11 @@ export default function SimulationPage() {
                 </div>
               </Field>
               <Field label="Speed">
-                <select className={inputCls} value={source.clock.speed} onChange={(e) => run({ type: 'setSpeed', speed: Number(e.target.value) })}>
-                  {[1, 2, 5, 10, 20].map((s) => (
-                    <option key={s} value={s}>
-                      {s}× speed
-                    </option>
-                  ))}
-                </select>
+                <SpeedControl />
               </Field>
             </div>
             <p className="text-[12px] text-faint">
-              Guided mode pauses at each stage until you press Next; you restore the grid. Automatic mode runs through and restores the grid after {twin.params.autoRestoreAfterS} s on generator.
+              Speed sets how many simulated seconds pass per real second during a run (×1 is real time) and can be changed while it runs, here or in the banner on any page. Guided mode pauses at each stage until you press Next; you restore the grid. Automatic mode runs through and restores the grid after {twin.params.autoRestoreAfterS} s on generator.
             </p>
             <fieldset disabled={active}>
               <legend className="mb-1 text-[12.5px] text-mute">Additional fault injection {canRestricted ? '' : '(engineer or admin only)'}</legend>

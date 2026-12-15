@@ -40,6 +40,7 @@ import { getModel } from '@/engine/subsystems';
 import type { FireModel } from '@/engine/subsystems/fire';
 import { FIRE_ZONES } from '@/seed/subsystemAssets';
 import { DrillBanner } from '@/features/fire/FirePage';
+import SpeedControl from '@/features/simulation/SpeedControl';
 import { SubsystemIcon } from '@/ui/icons';
 import { useLayout } from '@/store/layoutStore';
 import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
@@ -116,7 +117,8 @@ function SimBanner() {
             {rs.blocked ? ' (blocked)' : ''}
           </span>
         )}
-        <span>{playing ? `running ${source.clock.speed}×` : 'paused'}</span>
+        <span>{playing ? 'running' : 'paused'}</span>
+        <SpeedControl variant="banner" />
         <Link to="/simulation" className="underline">
           Controls
         </Link>

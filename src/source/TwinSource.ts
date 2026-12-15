@@ -19,6 +19,10 @@ export type Command =
   | { type: 'setWardThresholds'; wardId: Id; warnPct: number; critPct: number }
   | { type: 'setSimParams'; params: SimParams };
 
+/** Run speeds offered in the UI: how many simulated seconds pass per real second. */
+export const SPEEDS = [1, 2, 5, 10, 20, 50, 100] as const;
+export const MAX_SPEED = 100;
+
 export type CommandResult = { ok: true } | { ok: false; error: string };
 
 export interface ClockState {
