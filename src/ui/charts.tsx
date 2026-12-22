@@ -98,11 +98,11 @@ export function Bars({
 }
 
 /** Horizontal HTML meter row. */
-export function Meter({ label, value, max = 100, unit = '%', tone = 'sim', right }: { label: string; value: number; max?: number; unit?: string; tone?: 'ok' | 'warn' | 'crit' | 'sim' | 'off'; right?: string }) {
+export function Meter({ label, value, max = 100, unit = '%', tone = 'sim', right, narrowLabel = false }: { label: string; value: number; max?: number; unit?: string; tone?: 'ok' | 'warn' | 'crit' | 'sim' | 'off'; right?: string; narrowLabel?: boolean }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   const col = { ok: 'bg-ok', warn: 'bg-warn', crit: 'bg-crit', sim: 'bg-sim', off: 'bg-off' }[tone];
   return (
-    <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-2 text-[12.5px]">
+    <div className={`grid items-center gap-2 text-[12.5px] ${narrowLabel ? 'grid-cols-[3.75rem_minmax(0,1fr)_6.75rem]' : 'grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto]'}`}>
       <span className="truncate text-mute" title={label}>
         {label}
       </span>

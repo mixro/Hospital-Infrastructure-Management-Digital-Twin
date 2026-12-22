@@ -19,15 +19,15 @@ const SCORE: Record<Status, number> = { normal: 100, unknown: 70, offline: 60, w
 
 // Health index ---------------------------------------------------------------
 
-function HealthGauge({ score, status, stats }: { score: number; status: Status; stats: { label: string; value: string; tone?: Status }[] }) {
+function HealthGauge({ score, status, stats, beside = false }: { score: number; status: Status; stats: { label: string; value: string; tone?: Status }[]; beside?: boolean }) {
   const R = 78;
   const C = 2 * Math.PI * R;
   const arc = 0.75; // 270° gauge
   const filled = (score / 100) * arc * C;
   const col = score >= 85 ? 'var(--color-ok)' : score >= 60 ? 'var(--color-warn)' : 'var(--color-crit)';
   return (
-    <div className="flex flex-col items-center">
-      <svg viewBox="0 0 200 200" className="h-[200px] w-[200px]" role="img" aria-label={`Site health index ${Math.round(score)} of 100, ${WORD[status].toLowerCase()}`}>
+    <div className={beside ? 'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-center gap-3' : 'flex flex-col items-center'}>
+      <svg viewBox="0 0 200 200" className={beside ? 'mx-auto h-auto w-full max-w-[200px]' : 'h-[200px] w-[200px]'} role="img" aria-label={`Site health index ${Math.round(score)} of 100, ${WORD[status].toLowerCase()}`}>
         <defs>
           <radialGradient id="hg-glow" cx="50%" cy="50%" r="50%">
             <stop offset="55%" stopColor={col} stopOpacity="0" />
@@ -82,7 +82,7 @@ function HealthGauge({ score, status, stats }: { score: number; status: Status; 
           {WORD[status]}
         </text>
       </svg>
-      <dl className="mt-1 grid w-full grid-cols-3 gap-1 text-center">
+      <dl className={`grid w-full text-center ${beside ? 'gap-1.5' : 'mt-1 grid-cols-3 gap-1'}`}>
         {stats.map((s) => (
           <div key={s.label} className="rounded border border-line bg-panel-2 px-1 py-1">
             <dd className="font-mono text-[15px] font-semibold tnum" style={{ color: s.tone && s.tone !== 'normal' ? COL[s.tone] : undefined }}>
@@ -136,10 +136,42 @@ function edgePath(a: Node, b: Node, fixedMx?: number): string {
   return `M${x1} ${y1} H${mx - 8} Q${mx} ${y1} ${mx} ${y1 + Math.sign(y2 - y1) * 8} V${y2 - Math.sign(y2 - y1) * 8} Q${mx} ${y2} ${mx + 8} ${y2} H${x2}`;
 }
 
-function Topology({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
+/** Phone positions: grid supply and the services down the left, standby and critical supply down the right. */
+const PORTRAIT: Record<string, [x: number, y: number]> = {
+  grid: [85, 30],
+  tx: [85, 100],
+  mlvs: [85, 170],
+  hvac: [85, 250],
+  water: [85, 312],
+  lifts: [85, 374],
+  gas: [85, 436],
+  fire: [85, 498],
+  gen: [255, 30],
+  ats: [255, 170],
+  ess: [255, 250],
+  ups: [255, 336],
+  crit: [255, 422],
+};
+
+function portraitEdgePath(a: Node, b: Node): string {
+  if (a.x === b.x) {
+    const step = b.y - a.y;
+    if (a.id !== 'mlvs') return `M${a.x} ${a.y + NH / 2} V${a.y + step - NH / 2}`;
+    // Main board to its services: down a rail on the outer left edge.
+    const left = a.x - NW / 2;
+    return `M${left} ${a.y} H7 V${b.y} H${left}`;
+  }
+  if (a.y === b.y) return `M${a.x + NW / 2} ${a.y} H${b.x - NW / 2}`;
+  // Essential bus to its services: down the gutter between the columns.
+  return `M${a.x - NW / 2} ${a.y} H170 V${b.y} H${b.x + NW / 2}`;
+}
+
+function Topology({ nodes: placed, edges, portrait = false }: { nodes: Node[]; edges: Edge[]; portrait?: boolean }) {
+  const nodes = portrait ? placed.map((n) => ({ ...n, x: PORTRAIT[n.id][0], y: PORTRAIT[n.id][1] })) : placed;
   const by = new Map(nodes.map((n) => [n.id, n]));
+  const [w, h] = portrait ? [340, 530] : [860, 340];
   return (
-    <svg viewBox="0 0 860 340" className="h-auto w-full min-w-[640px]" role="img" aria-label="Simplified power and utilities topology with live status">
+    <svg viewBox={`0 0 ${w} ${h}`} className={`h-auto w-full ${portrait ? 'mx-auto max-w-[460px]' : 'min-w-[640px]'}`} role="img" aria-label="Simplified power and utilities topology with live status">
       <defs>
         <pattern id="cv-grid" width="20" height="20" patternUnits="userSpaceOnUse">
           <path d="M20 0H0V20" fill="none" stroke="var(--line)" strokeWidth="0.5" opacity="0.6" />
@@ -152,8 +184,8 @@ function Topology({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
           </feMerge>
         </filter>
       </defs>
-      <rect width="860" height="340" fill="url(#cv-grid)" />
-      {[
+      <rect width={w} height={h} fill="url(#cv-grid)" />
+      {!portrait && [
         ['SUPPLY', 76],
         ['DISTRIBUTION', 318],
         ['ESSENTIAL & CRITICAL', 558],
@@ -166,12 +198,14 @@ function Topology({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) {
       {edges.map((e) => {
         const a = by.get(e.from)!;
         const b = by.get(e.to)!;
-        const d = edgePath(a, b, e.mx);
+        const d = portrait ? portraitEdgePath(a, b) : edgePath(a, b, e.mx);
+        // The glow filter is sized from the path's bounding box, so it would hide a straight line.
+        const glow = !portrait && d.includes('Q') ? 'url(#cv-glow)' : undefined;
         const col = e.live ? COL[b.status === 'normal' ? 'normal' : b.status] : 'var(--line-2)';
         return (
           <g key={`${e.from}-${e.to}`}>
             <path d={d} fill="none" stroke={col} strokeWidth={e.live ? 3 : 1.5} opacity={e.live ? 0.28 : 0.8} strokeDasharray={e.live ? undefined : '4 5'} />
-            {e.live && <path d={d} className="flowfx" style={{ stroke: col, strokeWidth: 2.2, animationDuration: `${(1.1 / (e.rate ?? 1)).toFixed(2)}s` }} filter="url(#cv-glow)" />}
+            {e.live && <path d={d} className="flowfx" style={{ stroke: col, strokeWidth: 2.2, animationDuration: `${(1.1 / (e.rate ?? 1)).toFixed(2)}s` }} filter={glow} />}
           </g>
         );
       })}
@@ -233,7 +267,7 @@ function Trace({ twin, pointId, label, icon: Icon, color }: { twin: TwinEngine; 
         <span className="flex items-center gap-1.5">
           <Icon size={13} style={{ color }} aria-hidden /> {label}
         </span>
-        <span className="truncate font-mono text-[10.5px]">{pointId}</span>
+        <span className="hidden truncate font-mono text-[10.5px] md:inline">{pointId}</span>
       </div>
       <div className="flex items-baseline gap-1">
         <span className="font-mono text-[19px] font-semibold tnum text-ink">{Number.isFinite(cur) ? cur.toFixed(p?.decimals ?? 1) : '–'}</span>
@@ -256,7 +290,8 @@ function Trace({ twin, pointId, label, icon: Icon, color }: { twin: TwinEngine; 
 
 // Assembly -------------------------------------------------------------------
 
-export default function CommandView() {
+/** The full view on wide screens; phones show each part as its own section so the page can order them. */
+export default function CommandView({ part = 'all' }: { part?: 'all' | 'health' | 'flow' | 'readings' }) {
   const { twin, v } = useTwin();
   const m = useMemo(() => {
     void v;
@@ -330,6 +365,34 @@ export default function CommandView() {
     };
   }, [twin, v]);
 
+  const traces = (
+    <>
+      <Trace twin={twin} pointId="GRID.kw" label="Site import" icon={Building2} color="#5b9dff" />
+      <Trace twin={twin} pointId="CH-1.chw_supply" label="Chilled water supply" icon={Thermometer} color="#38bdf8" />
+      <Trace twin={twin} pointId="O2-VIE.line" label="Oxygen line pressure" icon={FlaskConical} color="#a78bfa" />
+      <Trace twin={twin} pointId="TK-2.level" label="Roof tank level" icon={Droplets} color="#60a5fa" />
+    </>
+  );
+
+  if (part === 'health')
+    return (
+      <Panel title="Site health" right={<SourceBadge source="calculated" />} className="cmd-view overflow-hidden">
+        <HealthGauge score={m.score} status={m.worstSt} stats={m.stats} beside />
+      </Panel>
+    );
+  if (part === 'flow')
+    return (
+      <Panel title="Power and utilities flow" right={<SourceBadge source="simulated" />} className="cmd-view overflow-hidden">
+        <Topology nodes={m.nodes} edges={m.edges} portrait />
+        <p className="mt-2 text-[11.5px] text-faint">Flowing lines are energised feeders, dashed grey lines are dead. Tap any block to open its page.</p>
+      </Panel>
+    );
+  if (part === 'readings')
+    return (
+      <Panel title="Live readings" right={<SourceBadge source="simulated" />} className="cmd-view overflow-hidden">
+        <div className="grid grid-cols-2 gap-2">{traces}</div>
+      </Panel>
+    );
   return (
     <Panel title="Live infrastructure command view" right={<SourceBadge source="simulated" />} className="cmd-view overflow-hidden">
       <div className="grid grid-cols-1 items-center gap-4 xl:grid-cols-[220px_minmax(0,1fr)_240px]">
@@ -338,10 +401,7 @@ export default function CommandView() {
           <Topology nodes={m.nodes} edges={m.edges} />
         </div>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
-          <Trace twin={twin} pointId="GRID.kw" label="Site import" icon={Building2} color="#5b9dff" />
-          <Trace twin={twin} pointId="CH-1.chw_supply" label="Chilled water supply" icon={Thermometer} color="#38bdf8" />
-          <Trace twin={twin} pointId="O2-VIE.line" label="Oxygen line pressure" icon={FlaskConical} color="#a78bfa" />
-          <Trace twin={twin} pointId="TK-2.level" label="Roof tank level" icon={Droplets} color="#60a5fa" />
+          {traces}
         </div>
       </div>
       <p className="mt-2 border-t border-line pt-1.5 text-[11.5px] text-faint">
