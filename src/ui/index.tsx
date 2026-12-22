@@ -129,21 +129,21 @@ export function Panel({
   );
 }
 
-/** Collapse or expand every section on the current page. */
-export function SectionControls() {
+/** Collapse or expand every section on the current page. `compact` shows icons only. */
+export function SectionControls({ compact = false }: { compact?: boolean }) {
   const page = useLocation().pathname;
   const setMany = useLayout((s) => s.setMany);
   return (
-    <div className="no-print flex overflow-hidden rounded-md border border-line text-[12.5px]" role="group" aria-label="Sections on this page">
-      <button className="flex min-h-8 items-center gap-1 bg-panel-2 px-2 text-mute hover:text-ink" onClick={() => setMany(sectionsOn(page), true)} title="Collapse every section on this page">
-        <ChevronsDownUp size={14} aria-hidden /> Collapse all
+    <div className="no-print flex shrink-0 overflow-hidden rounded-md border border-line text-[12.5px]" role="group" aria-label="Sections on this page">
+      <button className={`flex items-center justify-center gap-1 bg-panel-2 px-2 text-mute hover:text-ink ${compact ? 'min-h-10 min-w-10' : 'min-h-8'}`} onClick={() => setMany(sectionsOn(page), true)} title="Collapse every section on this page">
+        <ChevronsDownUp size={14} aria-hidden /> <span className={compact ? 'sr-only' : undefined}>Collapse all</span>
       </button>
       <button
-        className="flex min-h-8 items-center gap-1 border-l border-line bg-panel-2 px-2 text-mute hover:text-ink"
+        className={`flex items-center justify-center gap-1 border-l border-line bg-panel-2 px-2 text-mute hover:text-ink ${compact ? 'min-h-10 min-w-10' : 'min-h-8'}`}
         onClick={() => setMany(sectionsOn(page), false)}
         title="Expand every section on this page"
       >
-        <ChevronsUpDown size={14} aria-hidden /> Expand all
+        <ChevronsUpDown size={14} aria-hidden /> <span className={compact ? 'sr-only' : undefined}>Expand all</span>
       </button>
     </div>
   );
