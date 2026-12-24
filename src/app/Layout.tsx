@@ -29,7 +29,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ROLE_LABEL } from '@/domain/permissions';
-import { worst } from '@/domain/status';
+import { siteStatus } from '@/engine/summary';
 import type { Role, Status } from '@/domain/types';
 import { STAGES } from '@/engine/engine';
 import { fmtRunClock, fmtTime } from '@/lib/format';
@@ -134,12 +134,11 @@ function SystemStatus() {
   const { twin, v } = useTwin();
   const status: Status = useMemo(() => {
     void v;
-    const act = twin.alarms.active();
-    return worst(act.map((a) => (a.severity === 'critical' ? 'critical' : a.severity === 'warning' ? 'warning' : 'normal')));
+    return siteStatus(twin);
   }, [twin, v]);
   const tone = statusTone[status];
   return (
-    <span className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] lg:inline-flex ${toneText[tone]}`} title="Worst active alarm severity across all subsystems">
+    <span className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] lg:inline-flex ${toneText[tone]}`} title="Worst of every active alarm and every system">
       <ToneIcon tone={tone} /> System {status === 'normal' ? 'normal' : status}
     </span>
   );

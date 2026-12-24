@@ -203,7 +203,11 @@ export class ElectricalModel {
     this.s = initialElecState(cfg);
   }
 
+  /** Share of a load's design power that its plant is drawing, set by subsystem models (default 1). */
+  demandFactor: Record<Id, number> = {};
+
   reset() {
+    this.demandFactor = {};
     this.s = initialElecState(this.cfg);
   }
 
@@ -222,7 +226,7 @@ export class ElectricalModel {
 
   private demand(l: Load, ctx: TickCtx): number {
     const ups = this.upsAbove(l.id);
-    return loadDemand(l, ctx.t, !!ups && ctx.faults.has('ups_overload', ups));
+    return loadDemand(l, ctx.t, !!ups && ctx.faults.has('ups_overload', ups)) * (this.demandFactor[l.id] ?? 1);
   }
 
   /**

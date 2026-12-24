@@ -323,6 +323,21 @@ function modelFor(p: AssetPlacement, c: string): Model {
         </>
       ),
     };
+  if (t.includes('cooling tower'))
+    return {
+      r: 3,
+      h: 3.4,
+      node: (
+        <>
+          <Box p={[0, 0.2, 0]} s={[3.6, 0.4, 3.2]} c={DARK} />
+          <Box p={[0, 1.5, 0]} s={[3.4, 2.2, 3]} c={METAL} />
+          {[0.7, 1.1, 1.5, 1.9].map((yy) => (
+            <Box key={yy} p={[0, yy, 1.52]} s={[3, 0.14, 0.04]} c={DARK} />
+          ))}
+          <Cyl p={[0, 2.85, 0]} r={1.15} h={0.5} c={c} />
+        </>
+      ),
+    };
   if (t.includes('pump'))
     return {
       r: 1.2,

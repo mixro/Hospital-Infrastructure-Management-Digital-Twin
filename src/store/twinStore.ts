@@ -12,6 +12,7 @@ import type { Command, CommandResult, TwinSource } from '@/source/TwinSource';
 const engine = new TwinEngine({
   seed: SEED,
   epochMs: Date.now(),
+  tzOffsetMin: -new Date().getTimezoneOffset(),
   electrical: ELECTRICAL,
   wards: WARDS,
   departments: DEPARTMENTS,

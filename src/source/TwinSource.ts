@@ -17,7 +17,13 @@ export type Command =
   | { type: 'createWorkOrder'; wo: NewWorkOrder }
   | { type: 'advanceWorkOrder'; workOrderId: Id; to: 'in_progress' | 'completed'; note?: string; downtimeH?: number }
   | { type: 'setWardThresholds'; wardId: Id; warnPct: number; critPct: number }
-  | { type: 'setSimParams'; params: SimParams };
+  | { type: 'setSimParams'; params: SimParams }
+  | { type: 'setLabSpeed'; speed: number }
+  | { type: 'setSetpoint'; pointId: Id; value: number }
+  | { type: 'setOutput'; pointId: Id; mode: 'auto' | 'manual'; value?: number }
+  | { type: 'tuneLoop'; pointId: Id; kp: number; ti: number }
+  | { type: 'setSchedule'; pointId: Id; enabled: boolean; startH: number; stopH: number }
+  | { type: 'resetControls' };
 
 /** Run speeds offered in the UI: how many simulated seconds pass per real second. */
 export const SPEEDS = [1, 2, 5, 10, 20, 50, 100] as const;
@@ -27,7 +33,10 @@ export type CommandResult = { ok: true } | { ok: false; error: string };
 
 export interface ClockState {
   playing: boolean;
+  /** Speed of a simulation run. */
   speed: number;
+  /** Speed while no run is active, so slow plant can be watched without starting a scenario. */
+  labSpeed: number;
 }
 
 /**

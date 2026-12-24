@@ -16,6 +16,9 @@
   --wire-live: #e9f0ef;
   --wire-dead: #3d474b;
   --acc: #5b9dff;
+  --eq-line: #b3bec1;
+  --eq-on: #3a454a;
+  --signal: #8fa3ad;
 }
 [data-theme='light'] {
   color-scheme: light;
@@ -30,6 +33,9 @@
   --wire-live: #1b2226;
   --wire-dead: #b7bfbb;
   --acc: #1d5fd6;
+  --eq-line: #4a555b;
+  --eq-on: #ffffff;
+  --signal: #6b7b84;
 }
 
 @theme inline {
@@ -155,6 +161,44 @@ h4 {
   stroke: var(--acc);
   stroke-width: 4;
 }
+/* Plant diagrams */
+.plant .hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 2;
+}
+.plant .eq[role='button']:hover .hit {
+  stroke: var(--line-2);
+}
+.plant .eq.sel > .hit,
+.plant .eq:focus-visible > .hit {
+  stroke: var(--acc);
+}
+.plant .eq:not([role='button']) {
+  cursor: default;
+}
+.plant .tag-l {
+  font-size: 11.5px;
+  fill: var(--mute);
+}
+.plant .tag-v {
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.plant .tag-u {
+  font-size: 11px;
+  font-weight: 400;
+  fill: var(--mute);
+}
+.plant .blade {
+  transition: transform 0.4s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plant .blade {
+    transition: none;
+  }
+}
 @media print {
   .no-print {
     display: none !important;
@@ -196,7 +240,7 @@ h4 {
 }
 @keyframes valIn {
   from {
-    opacity: 0.35;
+    opacity: 0.75;
     transform: translateY(3px);
   }
 }

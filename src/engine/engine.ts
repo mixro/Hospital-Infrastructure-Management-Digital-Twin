@@ -33,6 +33,7 @@ import { FaultSet, type TickCtx } from './context';
 import { ElectricalModel } from './electrical';
 import { departmentPower, registerElectricalPoints, writeElectrical, type DeptPower } from './electricalTelemetry';
 import { createRng, type Rng } from './rng';
+import { ControlBank } from './controls';
 import { Telemetry } from './telemetry';
 
 export const STAGES: { id: ScenarioStage; label: string; n: number }[] = [
@@ -57,7 +58,8 @@ export interface SubsystemSummary {
 /** A pluggable subsystem model (HVAC, water, lifts...). */
 export interface SubsystemModel {
   id: string;
-  register(tel: Telemetry): void;
+  /** Define telemetry points, and any setpoints, outputs and loops the subsystem's controllers hold. */
+  register(tel: Telemetry, ctl: ControlBank): void;
   reset(): void;
   step(ctx: TickCtx, twin: TwinEngine): void;
   summaries(twin: TwinEngine): SubsystemSummary[];
@@ -66,6 +68,8 @@ export interface SubsystemModel {
 export interface EngineOptions {
   seed: number;
   epochMs: number;
+  /** Site clock offset from UTC in minutes, used by time schedules and the daily weather (default 0). */
+  tzOffsetMin?: number;
   electrical: ElectricalConfig;
   wards: Ward[];
   departments: Department[];
@@ -102,6 +106,8 @@ export class TwinEngine {
   rng: Rng;
   readonly alarms = new AlarmBook();
   readonly tel = new Telemetry();
+  /** BMS control layer: setpoints, outputs, loops and schedules. */
+  readonly ctl = new ControlBank();
   readonly elec: ElectricalModel;
   readonly beds: BedModel;
   readonly departments: Department[];
@@ -131,13 +137,19 @@ export class TwinEngine {
     this.subsystems = opts.subsystems ?? [];
     this.maint = new MaintenanceBook(opts.assets ?? [], opts.seed, opts.epochMs);
     registerElectricalPoints(this.tel, opts.electrical);
-    for (const s of this.subsystems) s.register(this.tel);
+    for (const s of this.subsystems) s.register(this.tel, this.ctl);
     this.log({ kind: 'info', severity: 'info', subsystem: 'system', text: `Digital twin started (simulated data, seed ${opts.seed})` });
     this.tick(0);
   }
 
   iso(t = this.t): string {
     return new Date(this.epochMs + t * 1000).toISOString();
+  }
+
+  /** Hour of day on the site clock, 0-24. */
+  hour(): number {
+    const m = this.epochMs / 60000 + this.t / 60 + (this.opts.tzOffsetMin ?? 0);
+    return (((m % 1440) + 1440) % 1440) / 60;
   }
 
   log(e: Omit<TwinEvent, 'id' | 't' | 'at' | 'runId'>) {
@@ -405,6 +417,7 @@ export class TwinEngine {
     this.faults.set([]);
     this.tel.silenced.clear();
     this.elec.reset();
+    this.ctl.reset();
     for (const s of this.subsystems) s.reset();
     // Close any open infrastructure alarms silently; history stays.
     for (const a of this.alarms.active()) {

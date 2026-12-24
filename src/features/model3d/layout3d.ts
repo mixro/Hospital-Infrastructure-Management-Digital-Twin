@@ -61,8 +61,13 @@ export const SPOT: Record<string, { x: number; z: number }> = {
   // B1 HVAC plant room
   'CH-1': { x: 9, z: 38 },
   'CH-2': { x: 9, z: 42.5 },
-  'CHWP-1': { x: 18, z: 38.5 },
-  'CHWP-2': { x: 22, z: 38.5 },
+  'CHW-PLANT': { x: 4.5, z: 40.2 },
+  'CHWP-1': { x: 16, z: 37.5 },
+  'CHWP-2': { x: 20, z: 37.5 },
+  'CHWP-3': { x: 24, z: 37.5 },
+  'CWP-1': { x: 16, z: 42.5 },
+  'CWP-2': { x: 20, z: 42.5 },
+  'CWP-3': { x: 24, z: 42.5 },
   // B1 medical gas plant room
   'MA-1': { x: 33, z: 38.5 },
   'VAC-1': { x: 33, z: 42.5 },
@@ -79,6 +84,8 @@ export const SPOT: Record<string, { x: number; z: number }> = {
   'FP-J': { x: 48, z: 50 },
   // Roof
   'TK-2': { x: 41, z: 46 },
+  'CT-1': { x: 74, z: 15 },
+  'CT-2': { x: 86.5, z: 15 },
   'FACP-1': { x: 40, z: 32.5 },
   ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`LIFT-${i + 1}`, { x: LIFT_X(i), z: CORE.z + CORE.d / 2 }])),
 };

@@ -16,24 +16,40 @@ export interface AhuSpec {
   id: string;
   name: string;
   feed: string; // electrical load id that powers it
+  /** Design supply air flow, m³/s. */
+  flow: number;
+  /** Outdoor air damper position while the fan runs, %. Theatres run on 100% outdoor air. */
+  oaMinPct: number;
+  /** Relative humidity limit the controller holds by over-cooling and reheating, %. */
+  rhSet: number;
+  /** Sensible room gain at design, expressed as the K of supply air temperature lift it causes. */
+  gainK: number;
+  /** Time schedule default. Clinical areas run 24 h. */
+  schedule: { enabled: boolean; startH: number; stopH: number };
   zone: { id: string; name: string; departmentIds: string[]; tempSet: number; tempBand: [number, number]; rhBand: [number, number]; dpSetPa: number; dpMinPa?: number };
   floorId: string;
 }
+const H24 = { enabled: false, startH: 6, stopH: 20 };
 export const AHUS: AhuSpec[] = [
-  { id: 'AHU-THR', name: 'AHU theatres', feed: 'LD-THR-ESS', floorId: 'L2', zone: { id: 'HZ-THR', name: 'Theatre suite', departmentIds: ['THR'], tempSet: 20, tempBand: [18, 24], rhBand: [40, 60], dpSetPa: 25, dpMinPa: 15 } },
-  { id: 'AHU-ICU', name: 'AHU ICU/HDU', feed: 'LD-ICU-ESS', floorId: 'L2', zone: { id: 'HZ-ICU', name: 'ICU & HDU', departmentIds: ['ICU', 'HDU'], tempSet: 22, tempBand: [20, 25], rhBand: [40, 60], dpSetPa: 10, dpMinPa: 5 } },
-  { id: 'AHU-ED', name: 'AHU emergency', feed: 'LD-ED-ESS', floorId: 'L0', zone: { id: 'HZ-ED', name: 'Emergency department', departmentIds: ['ED'], tempSet: 22, tempBand: [20, 26], rhBand: [35, 65], dpSetPa: 0 } },
-  { id: 'AHU-MAT', name: 'AHU maternity & NICU', feed: 'LD-MAT-ESS', floorId: 'L3', zone: { id: 'HZ-MAT', name: 'Maternity & NICU', departmentIds: ['MAT', 'NIC'], tempSet: 23, tempBand: [21, 26], rhBand: [40, 60], dpSetPa: 8, dpMinPa: 4 } },
-  { id: 'AHU-WRD', name: 'AHU general wards', feed: 'LD-WRD-N', floorId: 'L1', zone: { id: 'HZ-WRD', name: 'General wards', departmentIds: ['GMW', 'GSW', 'PAE', 'SPC'], tempSet: 23, tempBand: [20, 27], rhBand: [30, 70], dpSetPa: 0 } },
-  { id: 'AHU-OPD', name: 'AHU outpatients & admin', feed: 'LD-OPD-N', floorId: 'L1', zone: { id: 'HZ-OPD', name: 'Outpatients & admin', departmentIds: ['OPD', 'ADM', 'RCP'], tempSet: 23, tempBand: [20, 28], rhBand: [30, 70], dpSetPa: 0 } },
+  { id: 'AHU-THR', name: 'AHU theatres', feed: 'LD-THR-ESS', floorId: 'L2', flow: 6, oaMinPct: 100, rhSet: 55, gainK: 3, schedule: H24, zone: { id: 'HZ-THR', name: 'Theatre suite', departmentIds: ['THR'], tempSet: 20, tempBand: [18, 24], rhBand: [40, 60], dpSetPa: 25, dpMinPa: 15 } },
+  { id: 'AHU-ICU', name: 'AHU ICU/HDU', feed: 'LD-ICU-ESS', floorId: 'L2', flow: 4, oaMinPct: 50, rhSet: 55, gainK: 3.5, schedule: H24, zone: { id: 'HZ-ICU', name: 'ICU & HDU', departmentIds: ['ICU', 'HDU'], tempSet: 22, tempBand: [20, 25], rhBand: [40, 60], dpSetPa: 10, dpMinPa: 5 } },
+  { id: 'AHU-ED', name: 'AHU emergency', feed: 'LD-ED-ESS', floorId: 'L0', flow: 4, oaMinPct: 30, rhSet: 58, gainK: 4, schedule: H24, zone: { id: 'HZ-ED', name: 'Emergency department', departmentIds: ['ED'], tempSet: 22, tempBand: [20, 26], rhBand: [35, 65], dpSetPa: 0 } },
+  { id: 'AHU-MAT', name: 'AHU maternity & NICU', feed: 'LD-MAT-ESS', floorId: 'L3', flow: 5, oaMinPct: 40, rhSet: 55, gainK: 3.5, schedule: H24, zone: { id: 'HZ-MAT', name: 'Maternity & NICU', departmentIds: ['MAT', 'NIC'], tempSet: 23, tempBand: [21, 26], rhBand: [40, 60], dpSetPa: 8, dpMinPa: 4 } },
+  { id: 'AHU-WRD', name: 'AHU general wards', feed: 'LD-WRD-N', floorId: 'L1', flow: 12, oaMinPct: 25, rhSet: 60, gainK: 4, schedule: H24, zone: { id: 'HZ-WRD', name: 'General wards', departmentIds: ['GMW', 'GSW', 'PAE', 'SPC'], tempSet: 23, tempBand: [20, 27], rhBand: [30, 70], dpSetPa: 0 } },
+  { id: 'AHU-OPD', name: 'AHU outpatients & admin', feed: 'LD-OPD-N', floorId: 'L1', flow: 8, oaMinPct: 25, rhSet: 60, gainK: 4, schedule: { enabled: true, startH: 6, stopH: 20 }, zone: { id: 'HZ-OPD', name: 'Outpatients & admin', departmentIds: ['OPD', 'ADM', 'RCP'], tempSet: 23, tempBand: [20, 28], rhBand: [30, 70], dpSetPa: 0 } },
 ];
+/** Asset that owns the plant-wide sensors, setpoints and sequences. */
+export const PLANT_ID = 'CHW-PLANT';
 export const CHILLERS = [
   { id: 'CH-1', name: 'Chiller CH-1', kwCool: 700, feed: 'LD-CHL-N' },
   { id: 'CH-2', name: 'Chiller CH-2', kwCool: 700, feed: 'LD-CHL-N' },
 ];
-export const CHW_PUMPS = [
-  { id: 'CHWP-1', name: 'Chilled water pump 1', feed: 'LD-CHL-N' },
-  { id: 'CHWP-2', name: 'Chilled water pump 2 (standby)', feed: 'LD-CHL-N' },
+/** Three pumps for two chillers: two duty, one standby. The standby starts when a duty pump fails. */
+export const CHW_PUMPS = [1, 2, 3].map((n) => ({ id: `CHWP-${n}`, name: `Chilled water pump ${n}`, feed: 'LD-CHL-N' }));
+export const CW_PUMPS = [1, 2, 3].map((n) => ({ id: `CWP-${n}`, name: `Condenser water pump ${n}`, feed: 'LD-CHL-N' }));
+export const TOWERS = [
+  { id: 'CT-1', name: 'Cooling tower CT-1', kwReject: 880, feed: 'LD-CHL-N' },
+  { id: 'CT-2', name: 'Cooling tower CT-2', kwReject: 880, feed: 'LD-CHL-N' },
 ];
 
 // ---------------------------------------------------------------- Medical gas
@@ -99,7 +115,10 @@ export const FIRE_ZONES = [
 
 export const SUBSYSTEM_ASSETS: Asset[] = [
   ...CHILLERS.map((c) => A(c.id, c.name, 'hvac', 'Water-cooled chiller', 'Cooling plant', 'RM-HVAC', 3, { rating: { cooling: { value: c.kwCool, unit: 'kW' } }, manufacturer: 'Synthetic Cooling', model: 'WC-700', plate: { x: 20, z: 15 } })),
-  ...CHW_PUMPS.map((p, i) => A(p.id, p.name, 'hvac', 'Chilled water pump', 'Cooling plant', 'RM-HVAC', 3, { plate: { x: 30 + i * 4, z: 15 } })),
+  A(PLANT_ID, 'Chilled water plant controller', 'hvac', 'Plant controller', 'Controls', 'RM-HVAC', 4),
+  ...CHW_PUMPS.map((p) => A(p.id, p.name, 'hvac', 'Chilled water pump', 'Cooling plant', 'RM-HVAC', 3)),
+  ...CW_PUMPS.map((p) => A(p.id, p.name, 'hvac', 'Condenser water pump', 'Cooling plant', 'RM-HVAC', 3)),
+  ...TOWERS.map((c) => A(c.id, c.name, 'hvac', 'Cooling tower', 'Heat rejection', 'RM-ROOF', 3, { rating: { rejection: { value: c.kwReject, unit: 'kW' } } })),
   ...AHUS.map((a) => A(a.id, a.name, 'hvac', 'Air handling unit', 'Air handling', a.floorId, a.zone.departmentIds.some((d) => ['THR', 'ICU', 'NIC'].includes(d)) ? 5 : 3, { departmentId: a.zone.departmentIds[0], notes: `Serves zone ${a.zone.name}. Environmental limits are illustrative placeholders.` })),
   A('O2-VIE', 'Liquid oxygen VIE', 'medical_gas', 'Vacuum-insulated evaporator', 'Oxygen supply', 'RM-MGAS', 5, { rating: { capacity: { value: 10000, unit: 'L LOX' } }, plate: { x: 55, z: 50 } }),
   A('O2-MAN', 'Oxygen manifold (reserve banks A/B)', 'medical_gas', 'Cylinder manifold', 'Oxygen reserve', 'RM-MGAS', 5, { plate: { x: 60, z: 50 } }),

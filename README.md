@@ -4,6 +4,8 @@ A frontend-only React + Vite + TypeScript digital twin of a **fictional** 520-be
 ("Meridian Referral Hospital"). It shows realistic but **simulated** data and lets you run
 infrastructure scenarios (national-grid failure, generator / ATS / UPS faults, load shedding,
 feeder trips, communication loss) and watch the impact on equipment, departments, alarms and beds.
+It is being extended into a **training tool for building management systems (BMS)**: students operate
+the simulated plant, see how control loops respond, and find faults. See [Teaching version](#teaching-version).
 
 > All values are simulated demonstration data. The hospital, equipment ratings, loads, thresholds
 > and timings are illustrative, configurable assumptions, not engineering, clinical or regulatory
@@ -40,6 +42,8 @@ TwinSource (src/source)            interface; SimulatedSource today, RemoteSourc
 TwinEngine (src/engine)            deterministic, seeded tick pipeline
    ├─ ElectricalModel              generator / ATS / UPS state machines, energisation solver,
    │                               load flow, automatic load shedding
+   ├─ ControlBank                  BMS control layer: setpoints, outputs (auto / manual), PI loops,
+   │                               time schedules
    ├─ subsystem models             HVAC, medical gas, water, lifts, fire
    ├─ BedModel                     bed statuses, transitions, synthetic churn
    ├─ MaintenanceBook              synthetic schedules and work orders (seeded)
@@ -86,7 +90,8 @@ src/
   seed/         fictional hospital, electrical topology, assets, scenarios, parameters
   source/       TwinSource interface and SimulatedSource
   store/        zustand store and hooks
-  features/     one folder per module (overview, 3D, beds, electrical, subsystems, assets, reports, admin)
+  features/     one folder per module (overview, 3D, beds, electrical, subsystems, assets, reports, admin),
+                plus schematic (animated symbols), controls (operator panels) and lessons
   ui/           shared components (status pills, source badges, values, charts)
   lib/          formatting helpers
 ```
@@ -99,8 +104,9 @@ src/
 | `/3d` | 3D hospital model (status, supply or occupancy overlays, exploded floors, equipment) |
 | `/beds` | Beds & wards: bed board, status changes, capacity thresholds |
 | `/electrical` | Single-line diagram, sources, UPS, generators, loads, department impact |
-| `/hvac`, `/medical-gas`, `/water`, `/lifts`, `/fire` | Subsystem schematics, tables, trends, alarms |
-| `/simulation` | Simulation Center: 17 scenarios, guided or automatic, extra fault injection |
+| `/hvac` | Animated chilled water plant and air handling units, operator controls, zones, points list, Lesson 1 |
+| `/medical-gas`, `/water`, `/lifts`, `/fire` | Subsystem schematics, tables, trends, alarms |
+| `/simulation` | Simulation Center: 21 scenarios, guided or automatic, extra fault injection |
 | `/alarms` | Alarm list (filter, acknowledge, comment, CSV) and event history |
 | `/assets` | Asset register, work orders, preventive schedules, maintenance dashboard |
 | `/reports` | 12 reports with date range, CSV export and print layout |
@@ -112,7 +118,7 @@ src/
   animated energy flows (grid, transformer, main board, generators, ATS, essential bus, UPS, critical
   care and each service) and live telemetry traces. Dead feeders turn grey and dashed during a run.
 - **3D model:** exterior view of the building at dusk (curtain wall, slab bands, rooftop plant with
-  chiller fans that turn while chillers run, helipad, signage, entrances, roads, trees, a patrolling
+  cooling tower fans that turn while the towers run, helipad, signage, entrances, roads, trees, a patrolling
   ambulance). Window lighting follows the twin: lit on grid, dimmer on generator or UPS, dark with no
   supply, pulsing red or amber for alarms. X-ray view shows departments, equipment and lift cars.
 - **Inside view (cut-away floor plans):** every floor as a plan with rooms, the main corridor, the
@@ -131,6 +137,31 @@ src/
   page has **Collapse all / Expand all**. The sidebar collapses to an icon rail, and the 3D model has a
   **Wide view** that gives the building the full width. These choices are remembered in this browser.
 - All animation is switched off for users who set "reduce motion" in their operating system.
+
+## Teaching version
+
+The simulator is being rebuilt system by system so that students can learn how a BMS works.
+
+**Done: controls and HVAC**
+
+- **Plant:** two chillers with lead/lag staging and high-pressure trip, three chilled water and three
+  condenser water pumps (duty, assist, standby with automatic changeover), two cooling towers, and six
+  air handling units with dampers, filter, cooling coil, reheat, supply and extract fans.
+- **Controls:** each unit has a named controller with real point types (AI, AO, DI, DO, AV). Setpoints,
+  auto/manual modes, loop tuning and time schedules can be changed by the engineer and administrator
+  roles (`control.operate`). Every change is written to the event log.
+- **Follow the reading:** click any value to trace it from field device to controller, network and screen.
+- **Faults:** chilled water pump failure, cooling tower fan failure, stuck cooling valve, drifting room
+  sensor, chiller trip, blocked filter, fan failure.
+- **Lesson 1, How a control loop works:** nine steps on the theatre unit that check the student's actions.
+- **Clock speed** ×1 to ×60 on the HVAC page. Starting or resetting a scenario returns every control to
+  its default.
+
+Thermal behaviour is a simplified model with time compressed, so a room responds in minutes, not hours.
+
+**Next:** dashboard and navigation; electrical, water, medical gas, lifts and fire at the same depth;
+missing systems (security, nurse call, cold storage, lighting, energy); services in the 3D model; fault
+finding exercises, quizzes and an instructor view.
 
 ## Grid-failure simulation stages
 

@@ -12,6 +12,26 @@ const tip = {
   labelStyle: { color: 'var(--mute)' },
 };
 
+/** Axis range and tick decimals. A steady value gets a minimum span, so sensor noise does not look like a swing. */
+function yScale(rows: Record<string, number>[], keys: string[]): { domain: [number | 'auto', number | 'auto']; digits: number } {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const r of rows)
+    for (const k of keys)
+      if (r[k] !== undefined) {
+        lo = Math.min(lo, r[k]);
+        hi = Math.max(hi, r[k]);
+      }
+  const mid = (lo + hi) / 2;
+  const min = Math.abs(mid) * 0.05;
+  const digits = (span: number) => (span < 1 ? 2 : span < 10 ? 1 : 0);
+  if (!(hi - lo < min)) return { domain: ['auto', 'auto'], digits: digits(hi - lo) };
+  const step = 10 ** Math.floor(Math.log10(min));
+  const a = Math.floor((mid - min / 2) / step) * step;
+  const b = Math.ceil((mid + min / 2) / step) * step;
+  return { domain: [a, b], digits: digits(b - a) };
+}
+
 /** Line chart of telemetry trend buffers (simulated clock on the x axis). */
 export function TrendChart({
   series,
@@ -43,6 +63,7 @@ export function TrendChart({
     return [...map.values()].sort((a, b) => a.t - b.t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [twin, v, windowS, series.map((s) => s.pointId).join()]);
+  const y = yScale(data, series.map((s) => s.pointId));
   if (data.length < 2) return <Empty>Collecting trend data…</Empty>;
   return (
     <div style={{ height }} className="w-full">
@@ -50,7 +71,7 @@ export function TrendChart({
         <LineChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--line)" vertical={false} />
           <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(t) => fmtTime(twin.iso(t), tz).slice(0, 5)} {...axis} minTickGap={40} />
-          <YAxis {...axis} width={52} domain={domain ?? ['auto', 'auto']} tickFormatter={(x) => fmtNum(x, Math.abs(x) < 10 ? 1 : 0)} />
+          <YAxis {...axis} width={52} domain={domain ?? y.domain} tickFormatter={(x) => fmtNum(x, domain ? 0 : y.digits)} />
           <Tooltip {...tip} labelFormatter={(t) => fmtTime(twin.iso(Number(t)), tz)} formatter={(val, name) => [`${fmtNum(Number(val), 1)}${unit ? ` ${unit}` : ''}`, series.find((s) => s.pointId === name)?.label ?? name]} />
           {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name) => series.find((s) => s.pointId === name)?.label ?? name} />}
           {series.map((s, i) => (

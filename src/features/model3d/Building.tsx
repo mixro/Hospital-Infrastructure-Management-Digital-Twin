@@ -303,7 +303,7 @@ function Blink({ position, color, period = 1.6, phase = 0, size = 0.05 }: { posi
   );
 }
 
-function Roof({ y, dim, cut, chillersRunning }: { y: number; dim: boolean; cut: boolean; chillersRunning: boolean[] }) {
+function Roof({ y, dim, cut, towersRunning }: { y: number; dim: boolean; cut: boolean; towersRunning: boolean[] }) {
   const sign = useTextTexture('MERIDIAN REFERRAL HOSPITAL', { w: 1024, h: 96, fg: '#f8fafc', font: '600 64px "Barlow Semi Condensed", Arial, sans-serif' });
   const cross = useTextTexture('+', { w: 128, h: 128, fg: '#ffffff', bg: '#d62839', font: 'bold 128px Arial, sans-serif' });
   const heli = useTextTexture('H', { w: 256, h: 256, fg: '#f8fafc', font: 'bold 190px Arial, sans-serif' });
@@ -349,7 +349,7 @@ function Roof({ y, dim, cut, chillersRunning }: { y: number; dim: boolean; cut: 
               [0.24, -1.75],
               [-0.24, -1.25],
               [0.24, -1.25],
-            ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={chillersRunning[i]} />)}
+            ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={towersRunning[i]} />)}
         </group>
       ))}
       {[0, 1, 2].map((i) => (
@@ -860,7 +860,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
           </group>
         );
       })}
-      {roofShown && <Roof y={roofBase} dim={(dimFloor('L4') && !inside) || xray || (inside && !roofFocus)} cut={inside} chillersRunning={hvac.chillers.map((c) => c.running)} />}
+      {roofShown && <Roof y={roofBase} dim={(dimFloor('L4') && !inside) || xray || (inside && !roofFocus)} cut={inside} towersRunning={hvac.towers.map((x) => x.running)} />}
       {xray && visible.L4 && <RoomBox id="RM-ROOF" y={roofTop - SLAB} dim={dimFloor('L4')} />}
       {inside &&
         PLACEMENTS.filter((pl) => markers[pl.asset.subsystem]).map((pl) => {

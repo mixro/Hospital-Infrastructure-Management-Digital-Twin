@@ -17,8 +17,8 @@ export const ROLE_LABEL: Record<Role, string> = {
  * A real deployment must enforce them server-side.
  */
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  admin: ['sim.run', 'sim.run_restricted', 'alarm.ack', 'alarm.comment', 'bed.update', 'config.edit', 'user.manage', 'audit.view', 'maintenance.edit'],
-  engineer: ['sim.run', 'sim.run_restricted', 'alarm.ack', 'alarm.comment', 'maintenance.edit'],
+  admin: ['sim.run', 'sim.run_restricted', 'alarm.ack', 'alarm.comment', 'bed.update', 'config.edit', 'user.manage', 'audit.view', 'maintenance.edit', 'control.operate'],
+  engineer: ['sim.run', 'sim.run_restricted', 'alarm.ack', 'alarm.comment', 'maintenance.edit', 'control.operate'],
   facility_manager: ['sim.run', 'alarm.comment', 'maintenance.edit'],
   ward_manager: ['bed.update', 'alarm.comment'],
   viewer: [],
@@ -38,4 +38,5 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   'user.manage': 'Manage users and roles',
   'audit.view': 'View audit log',
   'maintenance.edit': 'Edit maintenance work orders',
+  'control.operate': 'Operate simulated plant controls',
 };

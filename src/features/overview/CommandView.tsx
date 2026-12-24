@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import type { Status } from '@/domain/types';
 import type { TwinEngine } from '@/engine/engine';
-import { allSummaries } from '@/engine/summary';
+import { allSummaries, siteStatus } from '@/engine/summary';
 import { DEPARTMENTS } from '@/seed/hospital';
 import { useTwin } from '@/store/twinStore';
 import { Panel, SourceBadge } from '@/ui';
@@ -299,7 +299,7 @@ export default function CommandView({ part = 'all' }: { part?: 'all' | 'health' 
     const st = (id: string): Status => sums.find((s) => s.id === id)?.status ?? 'unknown';
     const e = twin.elec.s;
     const score = sums.reduce((a, s) => a + SCORE[s.status], 0) / Math.max(1, sums.length);
-    const worstSt: Status = sums.some((s) => s.status === 'critical') ? 'critical' : sums.some((s) => s.status === 'warning') ? 'warning' : 'normal';
+    const worstSt: Status = siteStatus(twin, sums);
     const crit = DEPARTMENTS.filter((d) => d.critical);
     const critOk = crit.filter((d) => {
       const p = twin.deptPower.find((x) => x.departmentId === d.id);

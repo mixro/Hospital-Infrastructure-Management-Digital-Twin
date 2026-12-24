@@ -153,6 +153,9 @@ export interface Asset {
   plate?: { x: number; z: number };
 }
 
+/** AI/AO: analogue in/out. DI/DO: digital in/out. AV: value held in the controller, such as a setpoint. */
+export type IoKind = 'AI' | 'AO' | 'DI' | 'DO' | 'AV';
+
 export interface TelemetryPoint {
   id: Id; // `${assetId}.${key}`
   assetId: Id;
@@ -161,6 +164,10 @@ export interface TelemetryPoint {
   unit: string;
   decimals: number;
   limits?: { loLo?: number; lo?: number; hi?: number; hiHi?: number };
+  /** Controller input/output type for points that belong to a BMS controller. */
+  io?: IoKind;
+  /** Controller that owns the point, e.g. `DDC-AHU-THR`. */
+  controller?: Id;
   /** Seconds without an update before the value is treated as stale. */
   staleAfterS: number;
 }
@@ -300,6 +307,10 @@ export type FaultKind =
   | 'ahu_fan_fail'
   | 'chiller_trip'
   | 'filter_blocked'
+  | 'pump_fail'
+  | 'tower_fan_fail'
+  | 'valve_stuck'
+  | 'sensor_drift'
   | 'o2_vie_low'
   | 'gas_pipeline_leak'
   | 'water_main_loss'
@@ -444,7 +455,8 @@ export type Permission =
   | 'config.edit'
   | 'user.manage'
   | 'audit.view'
-  | 'maintenance.edit';
+  | 'maintenance.edit'
+  | 'control.operate';
 
 export interface DemoUser {
   id: Id;
