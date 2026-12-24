@@ -254,6 +254,7 @@ export class TwinEngine {
       alarmsAtStart: this.alarms.raisedCount,
     };
     this.faults.set(this.rs.activeFaults);
+    this.alarms.muted = new Set(faults.filter((f) => f.quiet).map((f) => f.target));
     this.applySilence();
     // Low battery is a starting condition.
     for (const f of this.rs.activeFaults) {
@@ -262,7 +263,7 @@ export class TwinEngine {
         if (u) u.soc = 1;
       }
     }
-    this.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Simulation ${run.id} started by ${user}: ${sc.name} (${mode} mode)${faults.length ? `, faults: ${faults.map((f) => `${f.kind.replace(/_/g, ' ')} ${f.target}`).join('; ')}` : ''}` });
+    this.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Simulation ${run.id} started by ${user}: ${sc.name} (${mode} mode)${faults.length && !sc.hidden ? `, faults: ${faults.map((f) => `${f.kind.replace(/_/g, ' ')} ${f.target}`).join('; ')}` : ''}` });
     if (sc.gridFailure) this.failGrid();
   }
 
@@ -315,7 +316,7 @@ export class TwinEngine {
       rs.activeFaults.push(...due);
       this.faults.set(rs.activeFaults);
       this.applySilence();
-      for (const f of due) ctx.log({ kind: 'info', severity: 'warning', subsystem: 'system', assetId: f.target, text: `Fault injected: ${f.kind.replace(/_/g, ' ')} on ${f.target}` });
+      if (!rs.scenario.hidden) for (const f of due) ctx.log({ kind: 'info', severity: 'warning', subsystem: 'system', assetId: f.target, text: `Fault injected: ${f.kind.replace(/_/g, ' ')} on ${f.target}` });
     }
     if (rs.stage === 'GEN_OPERATION' && this.mode === 'automatic' && !this.elec.s.grid) {
       const onGenSince = rs.run.stages.find((s) => s.stage === 'GEN_OPERATION')?.t ?? runT;
@@ -418,6 +419,7 @@ export class TwinEngine {
 
   private resetInfrastructure() {
     this.faults.set([]);
+    this.alarms.muted.clear();
     this.tel.silenced.clear();
     this.elec.reset();
     this.ctl.reset();

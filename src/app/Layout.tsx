@@ -17,6 +17,7 @@ import SpeedControl from '@/features/simulation/SpeedControl';
 import { SubsystemIcon } from '@/ui/icons';
 import { useLayout } from '@/store/layoutStore';
 import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
+import ExerciseBar from '@/features/learn/ExerciseBar';
 import { NAV, NAV_GROUPS } from './nav';
 
 
@@ -298,6 +299,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       )}
       <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
         <SimBanner />
+        <ExerciseBar />
         <GlobalDrill />
         <header className="no-print flex items-center gap-2 border-b border-line bg-panel px-3 py-2 lg:flex-wrap">
           <button

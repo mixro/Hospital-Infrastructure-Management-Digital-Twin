@@ -1,9 +1,22 @@
 import { Check, CircleDot, GraduationCap } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { source, useTwin, useTwinStore } from '@/store/twinStore';
 import { Btn, Panel } from '@/ui';
 import type { Lesson } from './lessons';
 
+const QUIZ_OF: Record<string, string> = {
+  '/hvac': 'q-hvac',
+  '/electrical': 'q-elec',
+  '/water': 'q-water',
+  '/medical-gas': 'q-gas',
+  '/lifts': 'q-lifts',
+  '/fire': 'q-fire',
+  '/security': 'q-security',
+  '/cold': 'q-cold',
+  '/lighting': 'q-light',
+  '/energy': 'q-energy',
+};
 const key = (id: string) => `twin.lesson.${id}`;
 function load(id: string): number {
   try {
@@ -56,17 +69,24 @@ export default function LessonPanel({ lesson, onStart }: { lesson: Lesson; onSta
       )}
       {!step ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-[75ch] text-[14px]">{i < 0 ? lesson.goal : 'You finished this lesson. You can repeat it at any time.'}</p>
-          <Btn
-            kind="primary"
-            onClick={() => {
-              setTicked(-1);
-              onStart?.();
-              go(0);
-            }}
-          >
-            {i < 0 ? 'Start lesson' : 'Repeat lesson'}
-          </Btn>
+          <p className="max-w-[75ch] text-[14px]">{i < 0 ? lesson.goal : 'You finished this lesson. You can repeat it, or test yourself in the Learning center.'}</p>
+          <span className="flex flex-wrap items-center gap-3">
+            {i >= 0 && (
+              <Link className="text-[14px] text-acc hover:underline" to={`/learn?tab=quizzes&quiz=${QUIZ_OF[lesson.route] ?? ''}`}>
+                Take the quiz
+              </Link>
+            )}
+            <Btn
+              kind="primary"
+              onClick={() => {
+                setTicked(-1);
+                onStart?.();
+                go(0);
+              }}
+            >
+              {i < 0 ? 'Start lesson' : 'Repeat lesson'}
+            </Btn>
+          </span>
         </div>
       ) : (
         <div className="flex flex-wrap items-end justify-between gap-3">

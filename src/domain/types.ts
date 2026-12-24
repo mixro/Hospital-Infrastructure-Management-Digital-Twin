@@ -335,6 +335,8 @@ export interface FaultInjection {
   target: Id;
   /** Simulation second after run start at which the fault takes effect (default 0). */
   atS?: number;
+  /** The alarms of this equipment are switched off, so the student has to read the plant itself. */
+  quiet?: boolean;
 }
 
 export interface SimParams {
@@ -383,6 +385,8 @@ export interface Scenario {
   /** Whether the scenario starts with a grid failure. */
   gridFailure: boolean;
   faults: FaultInjection[];
+  /** Used by fault-finding exercises: not listed, and the event log does not name the faults. */
+  hidden?: boolean;
   params?: Partial<{ [K in keyof SimParams]: Partial<SimParams[K]> | SimParams[K] }>;
   requires?: Permission;
 }

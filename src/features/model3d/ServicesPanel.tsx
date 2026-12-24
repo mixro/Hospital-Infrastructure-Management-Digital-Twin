@@ -39,7 +39,10 @@ export function ServicePicker({ picked, onChange }: { picked: Picked; onChange: 
         Show several
       </label>
       {!picked.alone && (
-        <button className="min-h-8 text-[12.5px] text-acc underline-offset-2 hover:underline" onClick={() => onChange({ alone: false, on: all ? {} : Object.fromEntries(SERVICES.map((s) => [s.id, true])) })}>
+        <button
+          className="min-h-8 text-[12.5px] text-acc underline-offset-2 hover:underline"
+          onClick={() => onChange({ alone: false, on: all ? {} : Object.fromEntries(SERVICES.map((s) => [s.id, true])) })}
+        >
           {all ? 'none' : 'all'}
         </button>
       )}
@@ -76,7 +79,21 @@ export function RunDetail({ twin, v, id }: { twin: TwinEngine; v: number; id: st
 }
 
 /** Guided walk along one service, from the plant room to the place where it is used. */
-export function FollowPanel({ twin, v, system, onStop, onSystem, onEnd }: { twin: TwinEngine; v: number; system: ServiceId; onStop: (s: Stop) => void; onSystem: (id: ServiceId) => void; onEnd: () => void }) {
+export function FollowPanel({
+  twin,
+  v,
+  system,
+  onStop,
+  onSystem,
+  onEnd,
+}: {
+  twin: TwinEngine;
+  v: number;
+  system: ServiceId;
+  onStop: (s: Stop) => void;
+  onSystem: (id: ServiceId) => void;
+  onEnd: () => void;
+}) {
   const [at, setAt] = useState<{ system: ServiceId; i: number } | null>(null);
   const [play, setPlay] = useState(false);
   const stops = TOURS[system];
@@ -103,7 +120,14 @@ export function FollowPanel({ twin, v, system, onStop, onSystem, onEnd }: { twin
       <div className="space-y-2 text-[13px]">
         <label className="flex items-center gap-2 text-mute">
           System
-          <select className="min-h-9 flex-1 rounded-md border border-line bg-panel-2 px-1.5 text-ink" value={system} onChange={(e) => { setPlay(false); onSystem(e.target.value as ServiceId); }}>
+          <select
+            className="min-h-9 flex-1 rounded-md border border-line bg-panel-2 px-1.5 text-ink"
+            value={system}
+            onChange={(e) => {
+              setPlay(false);
+              onSystem(e.target.value as ServiceId);
+            }}
+          >
             {SERVICES.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.label}
@@ -134,7 +158,14 @@ export function FollowPanel({ twin, v, system, onStop, onSystem, onEnd }: { twin
                   Next <ChevronRight size={15} aria-hidden />
                 </Btn>
               ) : (
-                <Btn kind="primary" onClick={() => { setAt(null); setPlay(false); onEnd(); }}>
+                <Btn
+                  kind="primary"
+                  onClick={() => {
+                    setAt(null);
+                    setPlay(false);
+                    onEnd();
+                  }}
+                >
                   Finish
                 </Btn>
               )}
@@ -153,7 +184,13 @@ export function FollowPanel({ twin, v, system, onStop, onSystem, onEnd }: { twin
         <ol className="space-y-0.5">
           {stops.map((s, n) => (
             <li key={s.title}>
-              <button onClick={() => { setPlay(false); go(n); }} className={`flex w-full gap-2 rounded px-1.5 py-1 text-left hover:bg-panel-2 ${n === i ? 'bg-panel-2 ring-1 ring-acc' : 'text-mute'}`}>
+              <button
+                onClick={() => {
+                  setPlay(false);
+                  go(n);
+                }}
+                className={`flex w-full gap-2 rounded px-1.5 py-1 text-left hover:bg-panel-2 ${n === i ? 'bg-panel-2 ring-1 ring-acc' : 'text-mute'}`}
+              >
                 <span className="w-4 shrink-0 text-right font-mono">{n + 1}</span>
                 {s.title}
               </button>

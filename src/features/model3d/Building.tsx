@@ -230,7 +230,13 @@ function Floor({ level, y, mode, dim, name }: { level: number; y: number; mode: 
     <group>
       <mesh position={[0, y + SLAB / 2, 0]} raycast={() => null} castShadow={mode !== 'services'} receiveShadow>
         <boxGeometry args={[W + 0.1, SLAB, D + 0.1]} />
-        <meshStandardMaterial color={ext ? '#d3d8de' : inside ? '#3a4452' : '#1e2733'} roughness={0.8} transparent opacity={dim ? 0.1 : ext ? 1 : mode === 'services' ? 0.22 : 0.9} depthWrite={!dim && mode !== 'services'} />
+        <meshStandardMaterial
+          color={ext ? '#d3d8de' : inside ? '#3a4452' : '#1e2733'}
+          roughness={0.8}
+          transparent
+          opacity={dim ? 0.1 : ext ? 1 : mode === 'services' ? 0.22 : 0.9}
+          depthWrite={!dim && mode !== 'services'}
+        />
       </mesh>
       <mesh position={[0, y + SLAB + FACADE_H / 2, 0]} raycast={() => null}>
         <boxGeometry args={[W, FACADE_H, D]} />
@@ -343,21 +349,22 @@ function Roof({ y, dim, cut, plant, towersRunning }: { y: number; dim: boolean; 
         <meshStandardMaterial map={cross} emissive="#ffffff" emissiveMap={cross} emissiveIntensity={0.8} transparent opacity={o} toneMapped={false} />
       </mesh>
       {!dim && <Blink position={[0.4, top + 0.88, -0.65]} color="#ff2d2d" period={1.5} />}
-      {plant && [2.4, 3.65].map((cx, i) => (
-        <group key={cx}>
-          <mesh position={[cx, top + 0.25, -1.5]} raycast={() => null} castShadow>
-            <boxGeometry args={[1.05, 0.5, 1.1]} />
-            <meshStandardMaterial color="#8d99a6" metalness={0.4} roughness={0.5} transparent opacity={o} />
-          </mesh>
-          {!dim &&
-            [
-              [-0.24, -1.75],
-              [0.24, -1.75],
-              [-0.24, -1.25],
-              [0.24, -1.25],
-            ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={towersRunning[i]} />)}
-        </group>
-      ))}
+      {plant &&
+        [2.4, 3.65].map((cx, i) => (
+          <group key={cx}>
+            <mesh position={[cx, top + 0.25, -1.5]} raycast={() => null} castShadow>
+              <boxGeometry args={[1.05, 0.5, 1.1]} />
+              <meshStandardMaterial color="#8d99a6" metalness={0.4} roughness={0.5} transparent opacity={o} />
+            </mesh>
+            {!dim &&
+              [
+                [-0.24, -1.75],
+                [0.24, -1.75],
+                [-0.24, -1.25],
+                [0.24, -1.25],
+              ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={towersRunning[i]} />)}
+          </group>
+        ))}
       {[0, 1, 2].map((i) => (
         <mesh key={i} position={[2.2 + i * 0.85, top + 0.18, 1.6]} raycast={() => null} castShadow>
           <boxGeometry args={[0.7, 0.36, 1.1]} />
@@ -888,20 +895,21 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
               </>
             )}
             {svc && <DeptOutlines floorId={f.id} y={y} labels={labels && (exploded || focus === f.id)} />}
-            {!svc && DEPARTMENTS.filter((d) => d.floorId === f.id && (inside || d.id !== 'PLT')).map((d) => {
-              const st = states.get(d.id)!;
-              const sel = selection?.kind === 'dept' && selection.id === d.id;
-              if (inside) {
-                const o = overlayColor(overlay, twin, d, st);
-                return <DeptPatch key={d.id} d={d} y={y} color={o.color} text={o.text} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
-              }
-              let look: Look;
-              if (xray) {
-                const o = overlayColor(overlay, twin, d, st);
-                look = { color: o.color, emissive: 0.1, pulse: st.status === 'critical' && overlay === 'status', text: o.text };
-              } else look = exteriorLook(twin, d, st);
-              return <DeptBox key={d.id} d={d} y={y} look={look} mode={mode} dim={dim} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
-            })}
+            {!svc &&
+              DEPARTMENTS.filter((d) => d.floorId === f.id && (inside || d.id !== 'PLT')).map((d) => {
+                const st = states.get(d.id)!;
+                const sel = selection?.kind === 'dept' && selection.id === d.id;
+                if (inside) {
+                  const o = overlayColor(overlay, twin, d, st);
+                  return <DeptPatch key={d.id} d={d} y={y} color={o.color} text={o.text} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
+                }
+                let look: Look;
+                if (xray) {
+                  const o = overlayColor(overlay, twin, d, st);
+                  look = { color: o.color, emissive: 0.1, pulse: st.status === 'critical' && overlay === 'status', text: o.text };
+                } else look = exteriorLook(twin, d, st);
+                return <DeptBox key={d.id} d={d} y={y} look={look} mode={mode} dim={dim} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
+              })}
           </group>
         );
       })}
@@ -925,7 +933,16 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
           );
         })}
       {svc && (
-        <Services ctx={ctx} twin={twin} shown={p.services} yOf={yOf} visible={levelShown} only={focus ? (focus === 'RF' ? ROOF_LEVEL : (FLOORS.find((f) => f.id === focus)?.level ?? null)) : null} selected={selection?.kind === 'run' ? selection.id : null} onSelect={(id) => onSelect({ kind: 'run', id })} />
+        <Services
+          ctx={ctx}
+          twin={twin}
+          shown={p.services}
+          yOf={yOf}
+          visible={levelShown}
+          only={focus ? (focus === 'RF' ? ROOF_LEVEL : (FLOORS.find((f) => f.id === focus)?.level ?? null)) : null}
+          selected={selection?.kind === 'run' ? selection.id : null}
+          onSelect={(id) => onSelect({ kind: 'run', id })}
+        />
       )}
       {svc &&
         PLACEMENTS.filter((pl) => pl.asset.subsystem !== 'lifts' || pl.asset.id === 'LGC-1').map((pl) => {

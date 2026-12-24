@@ -108,7 +108,8 @@ export class SimulatedSource implements TwinSource {
     let need = NEEDS[cmd.type];
     if (cmd.type === 'startRun') {
       const sc = t.scenario(cmd.scenarioId);
-      if (sc?.requires === 'sim.run_restricted' || (cmd.faults?.length ?? 0) > 0) need = 'sim.run_restricted';
+      // Students may start an exercise although it injects faults.
+      if (!sc?.hidden && (sc?.requires === 'sim.run_restricted' || (cmd.faults?.length ?? 0) > 0)) need = 'sim.run_restricted';
     }
     const target = 'scenarioId' in cmd ? cmd.scenarioId : 'alarmId' in cmd ? cmd.alarmId : 'bedId' in cmd ? cmd.bedId : 'workOrderId' in cmd ? cmd.workOrderId : 'wardId' in cmd ? cmd.wardId : 'wo' in cmd ? cmd.wo.assetId : 'pointId' in cmd ? cmd.pointId : cmd.type === 'setSimParams' ? 'simulation parameters' : '';
     if (need && !can(user.role, need)) {

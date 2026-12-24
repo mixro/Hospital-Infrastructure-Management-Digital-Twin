@@ -138,7 +138,7 @@ export default function SimulationPage() {
           <div className="space-y-3">
             <Field label="Scenario">
               <select className={inputCls} value={scenarioId} onChange={(e) => setScenarioId(e.target.value)} disabled={active}>
-                {SCENARIOS.map((s) => (
+                {SCENARIOS.filter((s) => !s.hidden).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                     {s.requires === 'sim.run_restricted' ? ' (fault injection)' : ''}

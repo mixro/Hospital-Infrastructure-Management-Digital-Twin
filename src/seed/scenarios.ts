@@ -335,6 +335,9 @@ export const SCENARIOS: Scenario[] = [
     ],
     requires: 'sim.run_restricted',
   },
+  // Fault-finding exercises bring their own faults, so these two only set the stage.
+  { id: 'exercise', name: 'Fault-finding exercise', description: 'Started from the Learning center.', gridFailure: false, faults: [], requires: 'sim.run', hidden: true },
+  { id: 'exercise-grid', name: 'Fault-finding exercise', description: 'Started from the Learning center. The grid stays off until the exercise ends.', gridFailure: true, faults: [], params: { autoRestoreAfterS: 100000 }, requires: 'sim.run', hidden: true },
 ];
 
 export function mergeParams(base: SimParams, over?: Scenario['params']): SimParams {

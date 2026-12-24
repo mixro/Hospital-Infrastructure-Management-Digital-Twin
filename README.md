@@ -114,6 +114,7 @@ src/
 | `/cold` | Blood, vaccine, medicine, plasma and food stores, IT server room cooling, Lesson 8 |
 | `/lighting` | Six lighting zones with daylight, occupancy, night and dusk control, emergency lighting, Lesson 9 |
 | `/energy` | Live energy flow by use, compared with a usual day, Lesson 10 |
+| `/learn` | Learning center: ten lessons, 16 fault-finding exercises, ten quizzes, results file, instructor view |
 | `/simulation` | Simulation Center: 34 scenarios, guided or automatic, extra fault injection |
 | `/alarms` | Alarm list (filter, acknowledge, comment, CSV) and event history |
 | `/assets` | Asset register, work orders, preventive schedules, maintenance dashboard |
@@ -206,7 +207,16 @@ explain why.
 - **Moving plant:** fans, pumps, compressors, chillers and generators turn when their model runs. Tanks show levels.
 - **Follow a system:** a guided walk with live values at each stop, for all ten systems.
 
-**Next:** fault finding exercises, quizzes and an instructor view.
+**Done: teaching tools**
+
+- **Fault finding:** a call comes in and one hidden fault is in the running hospital. Students look for it on the
+  real pages and answer three questions: where, what and what first. From level 2 the faulty machine raises no
+  alarm of its own.
+- **Quizzes:** five questions with explanations for each of the ten systems.
+- **Results file:** one JSON file per student with lessons, answers and marks. Nothing leaves the browser by itself.
+- **Instructor view:** hide a fault on this computer or send it as a code, open the files of a class, export CSV.
+
+Marks and exercise codes are kept in the browser, so they are for learning and not proof in an exam.
 
 ## Grid-failure simulation stages
 

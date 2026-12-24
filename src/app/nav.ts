@@ -1,4 +1,4 @@
-import { Activity, ArrowUpDown, BedDouble, Box, Droplets, FileBarChart, Flame, FlaskConical, Gauge, Lightbulb, LineChart, PlugZap, Settings, ShieldAlert, ShieldCheck, Snowflake, Wind, Wrench, Zap, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowUpDown, BedDouble, Box, Droplets, FileBarChart, Flame, FlaskConical, Gauge, GraduationCap, Lightbulb, LineChart, PlugZap, Settings, ShieldAlert, ShieldCheck, Snowflake, Wind, Wrench, Zap, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -35,7 +35,10 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
   {
     title: 'Learn',
-    items: [{ to: '/simulation', label: 'Simulation Center', short: 'Simulation', icon: Activity }],
+    items: [
+      { to: '/learn', label: 'Learning center', short: 'Learn', icon: GraduationCap },
+      { to: '/simulation', label: 'Simulation Center', short: 'Simulation', icon: Activity },
+    ],
   },
   {
     title: 'Hospital & records',

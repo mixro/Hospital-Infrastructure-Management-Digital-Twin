@@ -21,7 +21,10 @@ export function runGeometry(paths: V[][], r: number, duct: boolean): THREE.Buffe
     const a = duct ? (k / sides) * 2 * Math.PI + Math.PI / 4 : (k / sides) * 2 * Math.PI;
     const s = duct ? Math.SQRT2 : 1;
     const wide = duct && Math.abs(dir.y) < 0.5 ? 1.7 : 1;
-    const p = c.clone().addScaledVector(u, Math.cos(a) * r * s * wide).addScaledVector(w, Math.sin(a) * r * s);
+    const p = c
+      .clone()
+      .addScaledVector(u, Math.cos(a) * r * s * wide)
+      .addScaledVector(w, Math.sin(a) * r * s);
     if (normal) n.copy(normal);
     else n.copy(u).multiplyScalar(Math.cos(a)).addScaledVector(w, Math.sin(a));
     pos.push(p.x, p.y, p.z);
@@ -45,7 +48,12 @@ export function runGeometry(paths: V[][], r: number, duct: boolean): THREE.Buffe
       b.addScaledVector(dir, i + 2 < pts.length ? r * 0.9 : 0);
       for (let k = 0; k < sides; k++) {
         const base = pos.length / 3;
-        const face = duct ? u.clone().multiplyScalar(Math.cos(((k + 0.5) / 4) * 2 * Math.PI + Math.PI / 4)).addScaledVector(w, Math.sin(((k + 0.5) / 4) * 2 * Math.PI + Math.PI / 4)) : null;
+        const face = duct
+          ? u
+              .clone()
+              .multiplyScalar(Math.cos(((k + 0.5) / 4) * 2 * Math.PI + Math.PI / 4))
+              .addScaledVector(w, Math.sin(((k + 0.5) / 4) * 2 * Math.PI + Math.PI / 4))
+          : null;
         ring(a, k, len, face, k / sides);
         ring(a, k + 1, len, face, (k + 1) / sides);
         ring(b, k, len + d, face, k / sides);

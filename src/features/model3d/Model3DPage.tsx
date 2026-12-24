@@ -234,8 +234,8 @@ export default function Model3DPage() {
                 : svc
                   ? 'Stripes move the way the content flows · point at a pipe, duct or cable to read it'
                   : inside
-                  ? 'Cut-away plans · pick a floor, or find equipment in the side panel · click rooms or equipment'
-                  : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
+                    ? 'Cut-away plans · pick a floor, or find equipment in the side panel · click rooms or equipment'
+                    : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
             </div>
             {(inside || svc) && (
               <div className="absolute right-2 top-2 flex overflow-hidden rounded-md border border-white/15 bg-black/60 text-[12px] text-white" role="group" aria-label="Show floor">
@@ -339,7 +339,9 @@ export default function Model3DPage() {
           {!svc && <EquipmentFinder twin={twin} selected={sel?.kind === 'asset' ? sel.id : null} onLocate={locate} />}
           <Panel storeKey="selection" title={sel?.kind === 'asset' ? 'Selected equipment' : sel?.kind === 'run' ? 'Selected pipe, duct or cable' : svc ? 'Selection' : 'Selected department'}>
             {!sel ? (
-              <Empty>{svc ? 'Click a pipe, duct, cable or machine in the model.' : 'Click a department block or an equipment marker. Selection is kept in the page address, so links from alarms land here.'}</Empty>
+              <Empty>
+                {svc ? 'Click a pipe, duct, cable or machine in the model.' : 'Click a department block or an equipment marker. Selection is kept in the page address, so links from alarms land here.'}
+              </Empty>
             ) : sel.kind === 'run' ? (
               <RunDetail twin={twin} v={v} id={sel.id} />
             ) : sel.kind === 'asset' ? (

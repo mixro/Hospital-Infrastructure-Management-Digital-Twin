@@ -33,7 +33,29 @@ const STRIPE = (() => {
 
 const OFF = '#4a5360';
 
-const RunMesh = memo(function RunMesh({ run, yOf, flow, state, color, text, selected, visible, only, onSelect }: { run: Run; only: number | null; yOf: YOf; flow: number; state: RunLive['state']; color: string; text: string; selected: boolean; visible: (level: number) => boolean; onSelect: (id: string) => void }) {
+const RunMesh = memo(function RunMesh({
+  run,
+  yOf,
+  flow,
+  state,
+  color,
+  text,
+  selected,
+  visible,
+  only,
+  onSelect,
+}: {
+  run: Run;
+  only: number | null;
+  yOf: YOf;
+  flow: number;
+  state: RunLive['state'];
+  color: string;
+  text: string;
+  selected: boolean;
+  visible: (level: number) => boolean;
+  onSelect: (id: string) => void;
+}) {
   const [hover, setHover] = useState<THREE.Vector3 | null>(null);
   const portal = useLabelPortal();
   const geo = useMemo(() => {
@@ -43,7 +65,11 @@ const RunMesh = memo(function RunMesh({ run, yOf, flow, state, color, text, sele
     };
     // One floor alone: cut to it. Otherwise a riser stays as long as one of its floors shows.
     const paths = only !== null ? run.paths.flatMap((p) => clipToLevel(p, only)) : run.paths.filter((p) => p.some((q) => visible(q[2])));
-    return runGeometry(paths.map((p) => p.map(pt)), run.r, run.kind === 'duct');
+    return runGeometry(
+      paths.map((p) => p.map(pt)),
+      run.r,
+      run.kind === 'duct',
+    );
   }, [run, yOf, visible, only]);
   useEffect(() => () => geo.dispose(), [geo]);
   const tex = useMemo(() => {
@@ -184,7 +210,25 @@ function Smoke({ ctx, yOf, visible }: { ctx: LiveCtx; yOf: YOf; visible: (level:
   );
 }
 
-export default function Services({ ctx, twin, shown, yOf, visible, only, selected, onSelect }: { ctx: LiveCtx; twin: TwinEngine; only: number | null; shown: Record<string, boolean>; yOf: YOf; visible: (level: number) => boolean; selected: string | null; onSelect: (id: string) => void }) {
+export default function Services({
+  ctx,
+  twin,
+  shown,
+  yOf,
+  visible,
+  only,
+  selected,
+  onSelect,
+}: {
+  ctx: LiveCtx;
+  twin: TwinEngine;
+  only: number | null;
+  shown: Record<string, boolean>;
+  yOf: YOf;
+  visible: (level: number) => boolean;
+  selected: string | null;
+  onSelect: (id: string) => void;
+}) {
   const topology = twin.elec.cfg.topology;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const runs = useMemo(() => [...RUNS, ...loadRuns(twin)], [twin, topology]);
@@ -195,7 +239,21 @@ export default function Services({ ctx, twin, shown, yOf, visible, only, selecte
         .filter((r) => on(r.service))
         .map((r) => {
           const l = r.live(ctx);
-          return <RunMesh key={r.id} run={r} yOf={yOf} visible={visible} only={only} flow={l.flow} state={l.state} color={l.color ?? r.color} text={l.text} selected={selected === r.id} onSelect={onSelect} />;
+          return (
+            <RunMesh
+              key={r.id}
+              run={r}
+              yOf={yOf}
+              visible={visible}
+              only={only}
+              flow={l.flow}
+              state={l.state}
+              color={l.color ?? r.color}
+              text={l.text}
+              selected={selected === r.id}
+              onSelect={onSelect}
+            />
+          );
         })}
       {on('lighting') && <Lamps ctx={ctx} yOf={yOf} visible={visible} />}
       {(on('fire') || on('air')) && <Smoke ctx={ctx} yOf={yOf} visible={visible} />}
@@ -203,4 +261,7 @@ export default function Services({ ctx, twin, shown, yOf, visible, only, selecte
   );
 }
 
-export const yOfFactory = (floorY: (level: number, exploded: boolean) => number, roofTop: number, exploded: boolean): YOf => (level, h) => (level === ROOF_LEVEL ? roofTop + h : floorY(level, exploded) + SLAB + h);
+export const yOfFactory =
+  (floorY: (level: number, exploded: boolean) => number, roofTop: number, exploded: boolean): YOf =>
+  (level, h) =>
+    level === ROOF_LEVEL ? roofTop + h : floorY(level, exploded) + SLAB + h;

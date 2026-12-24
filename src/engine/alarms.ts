@@ -28,12 +28,15 @@ export class AlarmBook {
   list: Alarm[] = [];
   private open = new Map<string, Alarm>();
   raisedCount = 0;
+  /** Equipment whose alarms are switched off for a fault-finding exercise. */
+  muted = new Set<Id>();
 
   private key(code: string, assetId: Id) {
     return `${code}@${assetId}`;
   }
 
-  raise(def: AlarmDef, ctx: AlarmCtx): Alarm {
+  raise(def: AlarmDef, ctx: AlarmCtx): Alarm | undefined {
+    if (this.muted.has(def.assetId)) return undefined;
     const k = this.key(def.code, def.assetId);
     const existing = this.open.get(k);
     if (existing) {
