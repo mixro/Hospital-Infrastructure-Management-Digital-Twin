@@ -21,7 +21,9 @@ const SETS: { name: string; points: string[] }[] = [
   { name: 'Chilled water plant', points: ['CHW-PLANT.chws', 'CHW-PLANT.chwr', 'CHW-PLANT.load', 'CHW-PLANT.kw'] },
   { name: 'Power supply', points: ['GRID.kw', 'ESS-DB.kw', 'GEN-1.kw', 'UPS-1.soc'] },
   { name: 'Water storage', points: ['TK-1.level', 'TK-2.level', 'WM-1.flow', 'WZ-L4.pressure'] },
-  { name: 'Medical gas', points: ['O2-VIE.level', 'MGZ-ICU.o2', 'MGZ-THR.air', 'MA-1.receiver'] },
+  { name: 'Gas pressures', points: ['MGZ-ICU.o2', 'MGZ-THR.air', 'MGZ-THR.sa7', 'MGZ-THR.n2o'] },
+  { name: 'Gas plant', points: ['MA-1.receiver', 'FP-J.pressure'] },
+  { name: 'Lift waiting time', points: ['LGC-1.avg_wait'] },
 ];
 
 export default function TrendsPage() {

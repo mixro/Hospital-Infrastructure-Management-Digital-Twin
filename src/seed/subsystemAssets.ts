@@ -53,8 +53,10 @@ export const TOWERS = [
 ];
 
 // ---------------------------------------------------------------- Medical gas
-export type GasKind = 'O2' | 'AIR' | 'VAC';
-export const GAS_LABEL: Record<GasKind, string> = { O2: 'Oxygen', AIR: 'Medical air', VAC: 'Medical vacuum' };
+export type GasKind = 'O2' | 'AIR' | 'VAC' | 'SA7' | 'N2O';
+export const GAS_LABEL: Record<GasKind, string> = { O2: 'Oxygen', AIR: 'Medical air', VAC: 'Medical vacuum', SA7: 'Surgical air', N2O: 'Nitrous oxide' };
+/** Gases piped to an area. Theatres also have surgical air for tools and nitrous oxide for anaesthesia. */
+export const GASES_IN = (zoneId: string): GasKind[] => (zoneId === 'MGZ-THR' ? ['O2', 'AIR', 'VAC', 'SA7', 'N2O'] : ['O2', 'AIR', 'VAC']);
 export const GAS_ZONES = [
   { id: 'MGZ-ICU', name: 'ICU & HDU', departmentIds: ['ICU', 'HDU'], floorId: 'L2' },
   { id: 'MGZ-THR', name: 'Theatres', departmentIds: ['THR'], floorId: 'L2' },
@@ -62,12 +64,20 @@ export const GAS_ZONES = [
   { id: 'MGZ-MAT', name: 'Maternity & NICU', departmentIds: ['MAT', 'NIC'], floorId: 'L3' },
   { id: 'MGZ-WRD', name: 'Wards', departmentIds: ['GMW', 'GSW', 'PAE', 'SPC'], floorId: 'L1' },
 ];
-/** Illustrative pipeline pressure windows (bar g; vacuum in kPa below atmosphere). */
+/**
+ * Pipeline pressures and alarm limits, kPa (vacuum: kPa below atmosphere). Nominal values follow common
+ * hospital practice, 400 kPa for gases patients breathe and 700 kPa for surgical tools, with alarms at 20 %.
+ */
 export const GAS_LIMITS: Record<GasKind, { nominal: number; lo: number; hi: number; unit: string }> = {
-  O2: { nominal: 4.1, lo: 3.7, hi: 4.6, unit: 'bar' },
-  AIR: { nominal: 4.0, lo: 3.6, hi: 4.5, unit: 'bar' },
-  VAC: { nominal: 60, lo: 40, hi: 90, unit: 'kPa vac' },
+  O2: { nominal: 410, lo: 320, hi: 480, unit: 'kPa' },
+  AIR: { nominal: 400, lo: 320, hi: 480, unit: 'kPa' },
+  VAC: { nominal: 60, lo: 48, hi: 90, unit: 'kPa vac' },
+  SA7: { nominal: 700, lo: 560, hi: 840, unit: 'kPa' },
+  N2O: { nominal: 400, lo: 320, hi: 480, unit: 'kPa' },
 };
+export const GAS_FEED = 'LD-MGAS';
+export const COMPRESSORS = [1, 2, 3].map((n) => ({ id: `AC-${n}`, name: `Medical air compressor AC-${n}` }));
+export const VAC_PUMPS = [1, 2, 3].map((n) => ({ id: `VP-${n}`, name: `Vacuum pump VP-${n}` }));
 
 // ---------------------------------------------------------------- Water
 /** Assets that own the water controllers' setpoints, loops and shared sensors. */
@@ -132,6 +142,14 @@ export const FIRE_ZONES = [
   { id: 'FZ-L4', name: 'Fourth floor', floorId: 'L4', smoke: 80, heat: 12, mcp: 10, sounders: 16 },
 ];
 
+/** Which air handling units serve each floor: they stop when that floor is in alarm. */
+export const AHUS_ON = (floorId: string) => AHUS.filter((a) => a.floorId === floorId).map((a) => a.id);
+export const STAIR_FANS = [
+  { id: 'SPF-1', name: 'Stair pressurisation fan, west stair' },
+  { id: 'SPF-2', name: 'Stair pressurisation fan, east stair' },
+];
+export const SMOKE_DAMPERS = FIRE_ZONES.filter((z) => z.floorId !== 'B1').map((z) => ({ id: `SD-${z.floorId}`, name: `Smoke dampers, ${z.name.toLowerCase()}`, floorId: z.floorId }));
+
 export const SUBSYSTEM_ASSETS: Asset[] = [
   ...CHILLERS.map((c) => A(c.id, c.name, 'hvac', 'Water-cooled chiller', 'Cooling plant', 'RM-HVAC', 3, { rating: { cooling: { value: c.kwCool, unit: 'kW' } }, manufacturer: 'Synthetic Cooling', model: 'WC-700', plate: { x: 20, z: 15 } })),
   A(PLANT_ID, 'Chilled water plant controller', 'hvac', 'Plant controller', 'Controls', 'RM-HVAC', 4),
@@ -141,6 +159,10 @@ export const SUBSYSTEM_ASSETS: Asset[] = [
   ...AHUS.map((a) => A(a.id, a.name, 'hvac', 'Air handling unit', 'Air handling', a.floorId, a.zone.departmentIds.some((d) => ['THR', 'ICU', 'NIC'].includes(d)) ? 5 : 3, { departmentId: a.zone.departmentIds[0], notes: `Serves zone ${a.zone.name}. Environmental limits are illustrative placeholders.` })),
   A('O2-VIE', 'Liquid oxygen VIE', 'medical_gas', 'Vacuum-insulated evaporator', 'Oxygen supply', 'RM-MGAS', 5, { rating: { capacity: { value: 10000, unit: 'L LOX' } }, plate: { x: 55, z: 50 } }),
   A('O2-MAN', 'Oxygen manifold (reserve banks A/B)', 'medical_gas', 'Cylinder manifold', 'Oxygen reserve', 'RM-MGAS', 5, { plate: { x: 60, z: 50 } }),
+  A('N2O-MAN', 'Nitrous oxide manifold', 'medical_gas', 'Cylinder manifold', 'Anaesthetic gas', 'RM-MGAS', 4),
+  A('AIR-MAN', 'Medical air reserve manifold', 'medical_gas', 'Cylinder manifold', 'Medical air', 'RM-MGAS', 5),
+  ...COMPRESSORS.map((c) => A(c.id, c.name, 'medical_gas', 'Air compressor', 'Medical air', 'RM-MGAS', 4)),
+  ...VAC_PUMPS.map((c) => A(c.id, c.name, 'medical_gas', 'Vacuum pump', 'Medical vacuum', 'RM-MGAS', 4)),
   A('MA-1', 'Medical air compressor plant', 'medical_gas', 'Compressor plant', 'Medical air', 'RM-MGAS', 5, { plate: { x: 50, z: 40 } }),
   A('VAC-1', 'Medical vacuum plant', 'medical_gas', 'Vacuum plant', 'Medical vacuum', 'RM-MGAS', 5, { plate: { x: 60, z: 40 } }),
   ...GAS_ZONES.map((z) => A(z.id, `Medical gas zone ${z.name}`, 'medical_gas', 'Pipeline zone & area alarm panel', 'Distribution', z.floorId, 5, { departmentId: z.departmentIds[0] })),
@@ -154,8 +176,11 @@ export const SUBSYSTEM_ASSETS: Asset[] = [
   A('UV-1', 'Filtration & UV treatment', 'water', 'Treatment skid', 'Treatment', 'RM-WTR', 3, { plate: { x: 28, z: 50 } }),
   ...WATER.zones.map((z) => A(z.id, `Water zone ${z.name}`, 'water', 'Distribution zone', 'Distribution', z.floorId, 3)),
   ...LIFTS.map((l, i) => A(l.id, l.name, 'lifts', `${l.kind[0].toUpperCase()}${l.kind.slice(1)} lift`, 'Vertical transport', 'RM-ROOF', l.kind === 'bed' ? 4 : 2, { plate: { x: 46 + i * 3, z: 28 } })),
+  A('LGC-1', 'Lift group controller', 'lifts', 'Group controller', 'Vertical transport', 'RM-ROOF', 4),
   A('FACP-1', 'Main fire alarm control panel', 'fire', 'Addressable fire panel', 'Fire detection', 'L0', 5, { plate: { x: 40, z: 55 } }),
   A('FP-1', 'Fire pump FP-1', 'fire', 'Electric fire pump', 'Suppression', 'RM-WTR', 5, { plate: { x: 35, z: 50 } }),
   A('FP-J', 'Jockey pump', 'fire', 'Pressure maintenance pump', 'Suppression', 'RM-WTR', 4, { plate: { x: 38, z: 50 } }),
+  ...STAIR_FANS.map((f) => A(f.id, f.name, 'fire', 'Stair pressurisation fan', 'Smoke control', 'RM-ROOF', 5)),
+  ...SMOKE_DAMPERS.map((d) => A(d.id, d.name, 'fire', 'Smoke damper group', 'Smoke control', d.floorId, 5)),
   ...FIRE_ZONES.map((z) => A(z.id, `Fire detection zone ${z.name}`, 'fire', 'Detection zone', 'Fire detection', z.floorId, 5)),
 ];

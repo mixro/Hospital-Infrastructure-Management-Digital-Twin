@@ -104,10 +104,13 @@ src/
 | `/trends` | Trends: up to eight readings, one chart per unit, ready-made sets, CSV export |
 | `/3d` | 3D hospital model (status, supply or occupancy overlays, exploded floors, equipment) |
 | `/beds` | Beds & wards: bed board, status changes, capacity thresholds |
-| `/electrical` | Single-line diagram, sources, UPS, generators, loads, department impact |
+| `/electrical` | Animated switchboard, generators and UPS, breakers and transfer tests, department impact, Lesson 2 |
 | `/hvac` | Animated chilled water plant and air handling units, operator controls, zones, points list, Lesson 1 |
-| `/medical-gas`, `/water`, `/lifts`, `/fire` | Subsystem schematics, tables, trends, alarms |
-| `/simulation` | Simulation Center: 21 scenarios, guided or automatic, extra fault injection |
+| `/water` | Cold water, hot water and drainage with controls, Lesson 3 |
+| `/medical-gas` | Oxygen, nitrous oxide, medical air and vacuum plant (monitoring only), Lesson 4 |
+| `/lifts` | Shafts, doors, counterweights and landing calls with group control (monitoring only), Lesson 5 |
+| `/fire` | Smoke control section, sprinkler pumps, cause and effect table (monitoring only), Lesson 6 |
+| `/simulation` | Simulation Center: 28 scenarios, guided or automatic, extra fault injection |
 | `/alarms` | Alarm list (filter, acknowledge, comment, CSV) and event history |
 | `/assets` | Asset register, work orders, preventive schedules, maintenance dashboard |
 | `/reports` | 12 reports with date range, CSV export and print layout |
@@ -167,9 +170,24 @@ Thermal behaviour is a simplified model with time compressed, so a room responds
 
 **Done: dashboard and navigation** (see Visual design below).
 
-**Next:** electrical, water, medical gas, lifts and fire at the same depth;
-missing systems (security, nurse call, cold storage, lighting, energy); services in the 3D model; fault
-finding exercises, quizzes and an instructor view.
+**Done: electrical and water**
+
+- **Electrical:** two transformers, two board sections with a bus coupler and interlock, transfer switch,
+  generators with a load test, two UPS units and an energy meter on every board.
+- **Water:** two basement tanks, transfer pumps, roof tank with booster pumps, two hot water calorifiers with
+  circulation, and drainage pumps. Hot water safety (60 °C stored, 50 °C return) is part of Lesson 3.
+
+**Done: medical gas, lifts and fire.** A BMS only watches these systems, so their pages have no controls and
+explain why.
+
+- **Medical gas:** three compressors and three vacuum pumps that take turns, receiver and reserve cylinders,
+  liquid oxygen with two reserve banks, nitrous oxide manifold with automatic changeover, pressures in kPa by area.
+- **Lifts:** group control that sends the best placed car to each landing call, and recall by the fire alarm.
+- **Fire:** smoke by compartment, smoke dampers, stair fans, stopped air handling, lift recall and the fire pump.
+  The cause and effect table shows which action is proven and which one failed. Every alarm is labelled as a drill.
+
+**Next:** missing systems (security, nurse call, cold storage, lighting, energy); services in the 3D model;
+fault finding exercises, quizzes and an instructor view.
 
 ## Grid-failure simulation stages
 

@@ -10,6 +10,10 @@ export const IO_LABEL: Record<IoKind, string> = { AI: 'Analogue input', AO: 'Ana
 /** The kind of field device behind a point, worked out from its unit and direction. */
 export function deviceOf(p: TelemetryPoint): string {
   if (p.controller === 'GW-ELEC' && p.io !== 'AV') return p.io === 'DO' ? 'Control relay in the panel' : p.io === 'DI' ? 'Status contact in the panel' : ({ V: 'Voltage measured by the meter', kV: 'Voltage transformer', A: 'Current transformer' } as Record<string, string>)[p.unit] ?? 'Power meter or panel link';
+  if (p.controller === 'LGC-1' && p.io !== 'AV') return 'Link to the lift controller';
+  if (p.controller === 'MON-MGAS' && p.io === 'AI') return ({ '%': 'Contents gauge with transmitter', 'L/min': 'Gas flow meter' } as Record<string, string>)[p.unit] ?? 'Gas pressure sensor';
+  if (p.controller === 'FACP-1' && p.io === 'DI') return 'Contact in the fire panel';
+  if (p.controller === 'FACP-1' && p.unit === '%') return p.key === 'pos' ? 'Damper end switches' : 'Smoke detectors';
   if (p.io === 'AO') return p.key === 'heater' ? 'Heater power controller' : p.key.includes('valve') ? 'Valve actuator' : p.key.includes('damper') ? 'Damper actuator' : p.key === 'reheat' ? 'Heater power controller' : 'Variable speed drive';
   if (p.io === 'DO') return 'Motor starter relay';
   if (p.io === 'DI') return 'Run status contact';

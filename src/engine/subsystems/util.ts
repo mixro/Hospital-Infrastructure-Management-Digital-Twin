@@ -51,21 +51,21 @@ export interface DutyGroup<M extends Machine = Machine> {
 
 /**
  * Duty and standby sequence. Asks for `need` machines, starting with the duty one, skips any that has
- * failed, and changes the duty machine at each fresh start so that running hours stay even.
+ * failed or is switched off, and changes the duty machine at each fresh start so that running hours stay even.
  */
-export function stepDuty(g: DutyGroup, need: number, dt: number, o: { ctl: ControlBank; power: boolean; ok: (id: string) => boolean; rotate?: boolean; onFail?: (id: string, next: string | undefined) => void }) {
+export function stepDuty(g: DutyGroup, need: number, dt: number, o: { ctl?: ControlBank; power: boolean; ok: (id: string) => boolean; rotate?: boolean; onFail?: (id: string, next: string | undefined) => void }) {
   const n = g.items.length;
-  if (o.rotate && need > 0 && g.items.every((m) => !m.running && m.failS === 0)) g.lead = (g.lead + 1) % n;
+  if (o.rotate && need > 0 && g.items.every((m) => !m.running && (m.failed || m.failS === 0))) g.lead = (g.lead + 1) % n;
   const order = Array.from({ length: n }, (_, i) => g.items[(g.lead + i) % n]);
   // A machine switched off by hand is not available either, so the standby takes its place.
-  const off = (id: string) => o.ctl.out(`${id}.start`).mode === 'manual' && o.ctl.out(`${id}.start`).manual < 1;
+  const off = (id: string) => o.ctl?.out(`${id}.start`).mode === 'manual' && o.ctl.out(`${id}.start`).manual < 1;
   const pick = order.filter((m) => !m.failed && !off(m.id)).slice(0, need);
   for (const m of g.items) {
     const auto = pick.includes(m) ? 1 : 0;
-    const cmd = o.ctl.drive(`${m.id}.start`, auto) > 0;
+    const cmd = (o.ctl ? o.ctl.drive(`${m.id}.start`, auto) : auto) > 0;
     const was = m.running;
     m.running = cmd && o.power && o.ok(m.id);
-    o.ctl.move(`${m.id}.start`, m.running ? 1 : 0, dt);
+    o.ctl?.move(`${m.id}.start`, m.running ? 1 : 0, dt);
     if (m.running && !was) m.starts++;
     if (m.running) m.runH += dt / 3600;
     if (cmd && o.power && !m.running) {

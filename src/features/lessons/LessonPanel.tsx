@@ -1,6 +1,6 @@
 import { Check, CircleDot, GraduationCap } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { source, useTwin } from '@/store/twinStore';
+import { source, useTwin, useTwinStore } from '@/store/twinStore';
 import { Btn, Panel } from '@/ui';
 import type { Lesson } from './lessons';
 
@@ -16,6 +16,7 @@ function load(id: string): number {
 /** Guided lesson that watches the live plant and ticks a step off when the student has done it. */
 export default function LessonPanel({ lesson, onStart }: { lesson: Lesson; onStart?: () => void }) {
   const { twin } = useTwin();
+  const run = useTwinStore((s) => s.run);
   // -1: not started. steps.length: finished.
   const [raw, setRaw] = useState(() => load(lesson.id));
   const i = Number.isInteger(raw) ? Math.max(-1, Math.min(raw, lesson.steps.length)) : -1;
@@ -82,7 +83,12 @@ export default function LessonPanel({ lesson, onStart }: { lesson: Lesson; onSta
             )}
             {step.live && <p className="mt-1 pl-6 font-mono text-[13px] text-mute">{step.live(twin)}</p>}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {step.act && (
+              <Btn kind={ready ? 'default' : 'primary'} onClick={() => run(step.act!.cmd)}>
+                {step.act.label}
+              </Btn>
+            )}
             <Btn kind="ghost" onClick={() => go(-1)}>
               Leave
             </Btn>

@@ -1,6 +1,10 @@
 import type { TwinEngine } from '@/engine/engine';
+import type { FireModel } from '@/engine/subsystems/fire';
+import type { GasModel } from '@/engine/subsystems/gas';
 import type { HvacModel } from '@/engine/subsystems/hvac';
+import type { LiftModel } from '@/engine/subsystems/lifts';
 import { getModel } from '@/engine/subsystems';
+import type { Command } from '@/source/TwinSource';
 
 export interface LessonStep {
   title: string;
@@ -9,6 +13,8 @@ export interface LessonStep {
   task?: string;
   /** Watches the live plant; the step completes by itself when this becomes true. */
   done?: (t: TwinEngine, labSpeed: number) => boolean;
+  /** Button that starts or ends a simulated fault for this step. */
+  act?: { label: string; cmd: Command };
   /** Live figure shown while waiting. */
   live?: (t: TwinEngine) => string;
 }
@@ -26,6 +32,9 @@ export interface Lesson {
 const ID = 'AHU-THR';
 const ahu = (t: TwinEngine) => getModel<HvacModel>(t.subsystems, 'hvac').s.ahus.find((a) => a.id === ID)!;
 const room = (t: TwinEngine) => `Theatre is ${ahu(t).roomSensorC.toFixed(1)} °C, cooling valve ${Math.round(ahu(t).clgPct)}% open`;
+const gas = (t: TwinEngine) => getModel<GasModel>(t.subsystems, 'medical_gas').s;
+const lifts = (t: TwinEngine) => getModel<LiftModel>(t.subsystems, 'lifts');
+const fire = (t: TwinEngine) => getModel<FireModel>(t.subsystems, 'fire');
 
 export const LESSONS: Lesson[] = [
   {
@@ -207,6 +216,157 @@ export const LESSONS: Lesson[] = [
       {
         title: 'What you learned',
         body: 'Three numbers keep water safe: store at 60 °C or more, return at 50 °C or more, and keep cold water below 20 °C. A BMS records them all day, so problems are found before patients are harmed.',
+      },
+    ],
+  },
+  {
+    id: 'medical-gas',
+    title: 'Lesson 4: Gases that must never stop',
+    goal: 'Follow medical gases from the plant to the bed, then lose machines one by one and see how each reserve takes over.',
+    route: '/medical-gas',
+    asset: 'MA-1',
+    point: 'MA-1.receiver',
+    steps: [
+      {
+        title: 'Follow the air',
+        body: 'Three compressors take clean air from the roof and push it into the receiver, a large steel tank. Dryers remove water. Two regulators then make 4 bar for patients to breathe and 7 bar to drive surgical tools.',
+      },
+      {
+        title: 'See how compressors take turns',
+        body: 'The marks on the receiver are pressures. The first compressor starts at 8.5 bar and stops at 10 bar. The next time, another compressor goes first, so all of them wear equally. This is called duty rotation.',
+        task: 'Wait until a compressor is running.',
+        done: (t) => gas(t).compressors.items.some((c) => c.running),
+        live: (t) => `Receiver ${gas(t).airReceiverBar.toFixed(1)} bar`,
+      },
+      {
+        title: 'Lose two compressors',
+        body: 'Good design expects failure. The plant is sized so that one compressor can still carry the hospital.',
+        task: 'Press the button to start the fault, then wait for the first failed compressor.',
+        act: { label: 'Start the fault', cmd: { type: 'startRun', scenarioId: 'compressor-fail', mode: 'automatic' } },
+        done: (t) => gas(t).compressors.items.some((c) => c.failed),
+        live: (t) => `Receiver ${gas(t).airReceiverBar.toFixed(1)} bar`,
+      },
+      {
+        title: 'Check the patients, not only the machines',
+        body: 'An alarm says that a compressor failed. Before you hurry, look at the area panels on the right. Are the pressures for patients still normal? A good operator asks this first.',
+      },
+      {
+        title: 'Lose the whole air plant',
+        body: 'Now no compressor runs. The receiver keeps supplying for a few minutes while it empties.',
+        task: 'Start the second fault, set the speed to ×5 and wait until the reserve cylinders open.',
+        act: { label: 'Start the second fault', cmd: { type: 'startRun', scenarioId: 'air-plant-fail', mode: 'automatic' } },
+        done: (t) => gas(t).airReserveOn,
+        live: (t) => `Receiver ${gas(t).airReceiverBar.toFixed(1)} bar, reserve ${Math.round(gas(t).airReservePct)}%`,
+      },
+      {
+        title: 'Decide what matters most',
+        body: 'The cylinders protect breathing air. Pressure for surgical tools is falling, so theatres must be told. The reserve only buys time: somebody must repair the plant before it is empty.',
+        task: 'Put the plant back to normal.',
+        act: { label: 'End the fault', cmd: { type: 'reset' } },
+        done: (t) => !gas(t).compressors.items.some((c) => c.failed) && gas(t).airReceiverBar > 7,
+      },
+      {
+        title: 'What you learned',
+        body: 'Medical gas has three layers: duty machines, standby machines and cylinders. The BMS starts none of them. It tells people which layer is in use and how long it will last. Now open the oxygen view and find its three layers yourself.',
+      },
+    ],
+  },
+  {
+    id: 'lift-group',
+    title: 'Lesson 5: How lifts work as a team',
+    goal: 'See how a group controller answers calls, and why lifts must not be used in a fire.',
+    route: '/lifts',
+    asset: 'LGC-1',
+    point: 'LGC-1.waiting',
+    steps: [
+      {
+        title: 'Look inside the shaft',
+        body: 'The motor at the top turns a wheel, and ropes connect the car to a counterweight. When the car goes up, the counterweight comes down. The motor lifts only the difference, which saves a lot of energy.',
+      },
+      {
+        title: 'Watch a call being answered',
+        body: 'People wait on the landing and a blue arrow lights up. The group controller compares the lifts and sends the one that can arrive soonest. A small blue mark on the shaft shows the next stop.',
+        task: 'Wait until several calls have been answered.',
+        done: (t) => lifts(t).answered >= 5,
+        live: (t) => `${lifts(t).answered} answered, ${lifts(t).calls.length} waiting, average wait ${Math.round(lifts(t).avgWaitS)} s`,
+      },
+      {
+        title: 'Find the lift that is missing',
+        body: 'LIFT-6 is in planned maintenance, so two lifts do the work of three. Compare the waiting time with the 45 second limit on the trend. Long waits are often the first sign that something is wrong.',
+      },
+      {
+        title: 'Start a fire drill',
+        body: 'In a fire, shafts can fill with smoke and doors could open on the burning floor. The fire panel therefore takes the lifts away from the passengers.',
+        task: 'Start the drill and wait until every lift is recalled.',
+        act: { label: 'Start the fire drill', cmd: { type: 'startRun', scenarioId: 'fire-drill', mode: 'automatic' } },
+        done: (t) => lifts(t).recall && lifts(t).lifts.every((l) => ['RECALL', 'MAINTENANCE'].includes(l.st)),
+        live: (t) => `${lifts(t).lifts.filter((l) => l.st === 'RECALL').length} of 5 recalled`,
+      },
+      {
+        title: 'Read the result',
+        body: 'The cars stand at the ground floor with open doors, so firefighters can see that nobody is inside. If the fire were on the ground floor, the lifts would go to the first floor instead.',
+        task: 'End the drill.',
+        act: { label: 'End the drill', cmd: { type: 'reset' } },
+        done: (t) => !lifts(t).recall,
+      },
+      {
+        title: 'What you learned',
+        body: 'Lifts have their own certified controller. The BMS watches waiting times, faults and supply, and it proves that the fire recall worked. It never moves a car. To go further, run a grid failure and see which lifts keep working.',
+      },
+    ],
+  },
+  {
+    id: 'fire-chain',
+    title: 'Lesson 6: One alarm, many actions',
+    goal: 'Follow the chain of actions after a fire alarm, and use the cause and effect table to find the one that failed.',
+    route: '/fire',
+    asset: 'FACP-1',
+    point: 'SPF-1.pressure',
+    steps: [
+      {
+        title: 'Read the table before the fire',
+        body: 'Scroll to the cause and effect table. Each row is a floor in alarm and each column is something that must happen. Engineers agree on this table with the fire authority and test every row.',
+      },
+      {
+        title: 'Start a drill',
+        body: 'This drill is only a simulation inside your browser. A detector on the third floor sees smoke.',
+        task: 'Start the drill and wait until the smoke dampers are closed.',
+        act: { label: 'Start the fire drill', cmd: { type: 'startRun', scenarioId: 'fire-drill', mode: 'automatic' } },
+        done: (t) => fire(t).proof('dampers') === 'proven',
+        live: (t) => `${Math.round(fire(t).s.alarmS)} s since the alarm`,
+      },
+      {
+        title: 'Why each action helps',
+        body: 'Dampers and stopped fans keep smoke in one compartment. The stair fans push clean air into the stairs, so smoke cannot follow the people who leave. "Proven" means that a separate sensor confirmed the action. A command alone proves nothing.',
+        task: 'Wait until the stair pressure is above 40 Pa.',
+        done: (t) => fire(t).s.stairFans.every((f) => f.pa > 40),
+        live: (t) => `${fire(t).s.stairFans.map((f) => `${f.id} ${Math.round(f.pa)} Pa`).join(', ')}`,
+      },
+      {
+        title: 'Watch the sprinklers',
+        body: 'Open the Sprinklers view. A sprinkler opens from heat, not from the alarm, and only above the fire. Water flows, pressure falls below 6 bar, and that starts the fire pump.',
+        task: 'Wait until the fire pump is proven.',
+        done: (t) => fire(t).s.fpRunning,
+        live: (t) => `Sprinkler main ${fire(t).s.mainPressureBar.toFixed(1)} bar`,
+      },
+      {
+        title: 'Now find the fault',
+        body: 'The same drill again, but one thing is broken. Go back to the Smoke control view, and look for smoke where it should not be.',
+        task: 'Start the second drill and wait until the table shows a failure.',
+        act: { label: 'Start the second drill', cmd: { type: 'startRun', scenarioId: 'fire-drill-damper', mode: 'automatic' } },
+        done: (t) => fire(t).proof('dampers') === 'failed',
+        live: (t) => `${Math.round(fire(t).s.alarmS)} s since the alarm`,
+      },
+      {
+        title: 'Say what it means',
+        body: 'The dampers on the third floor did not close, so smoke moves into the compartments beside the fire. Staff planned to move patients there. They must now move further, or down one floor.',
+        task: 'End the drill.',
+        act: { label: 'End the drill', cmd: { type: 'reset' } },
+        done: (t) => !fire(t).source(),
+      },
+      {
+        title: 'What you learned',
+        body: 'A fire alarm is one cause with many effects across ventilation, lifts and water. Each effect needs its own proof. The fire panel does the work alone, and the BMS shows the result.',
       },
     ],
   },

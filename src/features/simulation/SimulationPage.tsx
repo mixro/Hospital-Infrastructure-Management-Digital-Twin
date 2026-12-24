@@ -34,7 +34,10 @@ const EXTRA_FAULTS: { kind: FaultKind; target: string; label: string }[] = [
   { kind: 'pump_fail', target: 'TP-1', label: 'Water transfer pump TP-1 fails' },
   { kind: 'heater_fail', target: 'CAL-1', label: 'Hot water heater CAL-1 fails' },
   { kind: 'water_main_loss', target: 'WM-1', label: 'Municipal water supply lost' },
+  { kind: 'pump_fail', target: 'AC-1', label: 'Medical air compressor AC-1 fails' },
+  { kind: 'pump_fail', target: 'VP-1', label: 'Vacuum pump VP-1 fails' },
   { kind: 'lift_fault', target: 'LIFT-2', label: 'LIFT-2 stops on fault' },
+  { kind: 'damper_stuck', target: 'SD-L3', label: 'Smoke dampers on floor 3 stuck open' },
   { kind: 'fire_device_fault', target: 'FZ-L2', label: 'Detector faults in zone FZ-L2' },
 ];
 

@@ -320,6 +320,7 @@ export type FaultKind =
   | 'water_leak'
   | 'lift_fault'
   | 'fire_alarm_drill'
+  | 'damper_stuck'
   | 'fire_device_fault';
 
 export interface FaultInjection {

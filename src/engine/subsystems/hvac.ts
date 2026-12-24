@@ -4,6 +4,7 @@ import type { TickCtx } from '../context';
 import type { ControlBank } from '../controls';
 import type { SubsystemModel, SubsystemSummary, TwinEngine } from '../engine';
 import type { Telemetry } from '../telemetry';
+import { fireActions } from './fire';
 import { approach, powered } from './util';
 
 /**
@@ -19,6 +20,8 @@ export interface AhuState {
   running: boolean;
   /** Off because the time schedule says so, which is not a fault. */
   scheduledOff: boolean;
+  /** Stopped by the fire alarm so that it does not spread smoke. */
+  fireStop: boolean;
   /** Supply air flow as a fraction of design, and in m³/s. */
   q: number;
   flow: number;
@@ -109,6 +112,8 @@ interface Env {
   t: number;
   powered: (feed: string) => boolean;
   has: TickCtx['faults']['has'];
+  /** Units the fire panel has stopped. This interlock acts below the BMS, so manual cannot defeat it. */
+  fireStop: string[];
   jitter: (a: number) => number;
 }
 
@@ -160,7 +165,7 @@ export class HvacModel implements SubsystemModel {
       downS: 0,
       hour: 12,
       ahus: AHUS.map((a, i) => ({
-        id: a.id, running: false, scheduledOff: false, q: 0, flow: 0, extractQ: 0, fanPct: 0, extractPct: 0, oaPct: a.oaMinPct, clgPct: 0, htgPct: 0,
+        id: a.id, running: false, scheduledOff: false, fireStop: false, q: 0, flow: 0, extractQ: 0, fanPct: 0, extractPct: 0, oaPct: a.oaMinPct, clgPct: 0, htgPct: 0,
         mixedC: 25, offCoilC: 14, supplyC: 15, returnC: a.zone.tempSet + 0.5, roomC: a.zone.tempSet, roomSensorC: a.zone.tempSet, w: 8.5, rh: 55,
         dpPa: 0, staticPa: 0, filterPa: 0, filterR: 110 + i * 14, coilKw: 0, startedT: -1e9, devS: 0,
       })),
@@ -268,7 +273,7 @@ export class HvacModel implements SubsystemModel {
     if (!this.settled) {
       // Start from a steady plant, not from a cold one, so a reset does not begin with a pull-down.
       this.settled = true;
-      const env: Env = { hour, t: ctx.t - SETTLE_S, powered: () => true, has: () => false, jitter: () => 0 };
+      const env: Env = { hour, t: ctx.t - SETTLE_S, powered: () => true, has: () => false, fireStop: [], jitter: () => 0 };
       for (let i = 0; i < SETTLE_S; i++) {
         env.t += 1;
         this.simulate(1, env);
@@ -276,7 +281,7 @@ export class HvacModel implements SubsystemModel {
       for (const a of this.s.ahus) a.startedT = -1e9;
     }
     if (ctx.dt > 0)
-      this.simulate(ctx.dt, { hour, t: ctx.t, powered: (f) => powered(t, f), has: (k, target) => ctx.faults.has(k, target), jitter: (a) => ctx.rng.jitter(a) });
+      this.simulate(ctx.dt, { hour, t: ctx.t, powered: (f) => powered(t, f), has: (k, target) => ctx.faults.has(k, target), fireStop: fireActions(t)?.ahuStop ?? [], jitter: (a) => ctx.rng.jitter(a) });
     else this.refreshStatus((f) => powered(t, f));
     t.elec.demandFactor['LD-CHL-N'] = this.s.plantKw / 240;
     this.write(ctx);
@@ -313,7 +318,8 @@ export class HvacModel implements SubsystemModel {
     const want = c.drive(`${id}.fan_en`, sched ? 1 : 0) > 0;
     c.move(`${id}.fan_en`, want ? 1 : 0, dt);
     const was = a.running;
-    a.running = want && env.powered(spec.feed) && !fanFail;
+    a.fireStop = env.fireStop.includes(id);
+    a.running = want && env.powered(spec.feed) && !fanFail && !a.fireStop;
     a.fault = fanFail ? 'Supply fan failure' : undefined;
     a.scheduledOff = !want && !sched;
     if (a.running && !was) a.startedT = env.t;
@@ -585,7 +591,7 @@ export class HvacModel implements SubsystemModel {
       w(a.id, 'filter', a.filterPa);
       const where = { locationId: z.departmentIds[0], affectedDepartmentIds: z.departmentIds };
       const off = !a.running && !a.scheduledOff;
-      const why = a.fault ?? (c.out(`${a.id}.fan_en`).cmd > 0 ? 'AHU stopped (no supply)' : 'AHU switched off in manual');
+      const why = a.fireStop ? 'SIMULATION DRILL: AHU stopped by the fire alarm' : a.fault ?? (c.out(`${a.id}.fan_en`).cmd > 0 ? 'AHU stopped (no supply)' : 'AHU switched off in manual');
       alarm(off, a.id, 'AHU_STOPPED', z.dpMinPa ? 'critical' : 'warning', why, where);
       // Rooms may drift while the schedule has the unit off, and need time to recover after a start.
       const settling = a.scheduledOff || (a.running && ctx.t - a.startedT < START_INHIBIT_S && c.schedules.get(a.id)!.enabled);

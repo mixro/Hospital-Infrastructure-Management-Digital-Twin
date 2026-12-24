@@ -201,6 +201,25 @@ export const SCENARIOS: Scenario[] = [
     requires: 'sim.run_restricted',
   },
   {
+    id: 'compressor-fail',
+    name: 'Medical gas: two air compressors fail',
+    description: 'AC-1 and AC-2 do not run when called. The third compressor must carry the hospital alone. Watch the receiver pressure.',
+    gridFailure: false,
+    faults: [
+      { kind: 'pump_fail', target: 'AC-1', atS: 5 },
+      { kind: 'pump_fail', target: 'AC-2', atS: 5 },
+    ],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'air-plant-fail',
+    name: 'Medical gas: all air compressors fail',
+    description: 'No compressor runs. The receiver empties, then reserve cylinders keep breathing air flowing. Surgical air cannot be kept up.',
+    gridFailure: false,
+    faults: [1, 2, 3].map((n) => ({ kind: 'pump_fail' as const, target: `AC-${n}`, atS: 5 })),
+    requires: 'sim.run_restricted',
+  },
+  {
     id: 'water-mains-loss',
     name: 'Water: municipal supply lost with a leak on the first floor',
     description: 'The hospital runs on stored water while a leak on the first floor increases consumption.',
@@ -255,6 +274,17 @@ export const SCENARIOS: Scenario[] = [
     description: 'A clearly labelled simulated fire alarm in zone FZ-L3. It must never be mistaken for a real alarm.',
     gridFailure: false,
     faults: [{ kind: 'fire_alarm_drill', target: 'FZ-L3', atS: 2 }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'fire-drill-damper',
+    name: 'Fire: simulated drill with a smoke damper stuck open',
+    description: 'The same drill, but the smoke dampers on the third floor do not close, so simulated smoke spreads to the next compartments.',
+    gridFailure: false,
+    faults: [
+      { kind: 'fire_alarm_drill', target: 'FZ-L3', atS: 2 },
+      { kind: 'damper_stuck', target: 'SD-L3' },
+    ],
     requires: 'sim.run_restricted',
   },
 ];

@@ -401,11 +401,11 @@ export function Controller({ x, y, w = 150, name, text }: { x: number; y: number
 }
 
 /** Drops falling from a leak. */
-export function Drip({ x, y, h = 26 }: { x: number; y: number; h?: number }) {
+export function Drip({ x, y, h = 26, color = '#e3a32b' }: { x: number; y: number; h?: number; color?: string }) {
   return (
     <g aria-hidden>
-      <Rain x={x} y={y} h={h} color="#e3a32b" />
-      <Rain x={x + 6} y={y + 4} h={h} color="#e3a32b" />
+      <Rain x={x} y={y} h={h} color={color} />
+      <Rain x={x + 6} y={y + 4} h={h} color={color} />
     </g>
   );
 }

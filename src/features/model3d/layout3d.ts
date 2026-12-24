@@ -71,9 +71,17 @@ export const SPOT: Record<string, { x: number; z: number }> = {
   'CWP-2': { x: 20, z: 42.5 },
   'CWP-3': { x: 24, z: 42.5 },
   // B1 medical gas plant room
-  'MA-1': { x: 33, z: 38.5 },
-  'VAC-1': { x: 33, z: 42.5 },
-  'O2-MAN': { x: 40.5, z: 38 },
+  'AC-1': { x: 31, z: 37 },
+  'AC-2': { x: 34, z: 37 },
+  'AC-3': { x: 37, z: 37 },
+  'MA-1': { x: 39.5, z: 37.5 },
+  'AIR-MAN': { x: 40.5, z: 40.3 },
+  'VP-1': { x: 31, z: 42.5 },
+  'VP-2': { x: 34, z: 42.5 },
+  'VP-3': { x: 37, z: 42.5 },
+  'VAC-1': { x: 40, z: 43 },
+  'O2-MAN': { x: 44, z: 36.7 },
+  'N2O-MAN': { x: 47.3, z: 36.7 },
   'O2-VIE': { x: 45.5, z: 41.5 },
   // B1 water plant room
   'WM-1': { x: 6, z: 50 },
@@ -96,6 +104,9 @@ export const SPOT: Record<string, { x: number; z: number }> = {
   'TK-2': { x: 41, z: 46 },
   'BP-1': { x: 48.5, z: 45 },
   'BP-2': { x: 48.5, z: 48 },
+  'LGC-1': { x: 66, z: 21.5 },
+  'SPF-1': { x: 5, z: 24 },
+  'SPF-2': { x: 95, z: 24 },
   'CT-1': { x: 74, z: 15 },
   'CT-2': { x: 86.5, z: 15 },
   'FACP-1': { x: 40, z: 32.5 },
@@ -158,6 +169,7 @@ function floorSpot(a: Asset): { x: number; z: number } | null {
   if (dept && a.type === 'Air handling unit') return { x: dept.plate.x + 5, z: 5 };
   if (dept && a.subsystem === 'medical_gas') return { x: dept.plate.x + dept.plate.w / 2, z: CORRIDOR.z0 + 0.5 };
   if (a.subsystem === 'water' && floorById.has(a.locationId)) return { x: WZ_X, z: CORRIDOR.z1 - 0.5 };
+  if (a.type === 'Smoke damper group') return { x: 36, z: CORRIDOR.z0 + 0.5 };
   if (a.subsystem === 'fire' && floorById.has(a.locationId)) return { x: FZ_X, z: CORRIDOR.z1 - 0.5 };
   return null;
 }

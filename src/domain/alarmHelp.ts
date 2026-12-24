@@ -46,6 +46,12 @@ export const ALARM_HELP: Record<string, AlarmHelp> = {
   VAC_LOW: h('Vacuum is too weak for suction equipment.', 'Check the vacuum pumps and reservoir.', 'Look for an outlet left open.'),
   O2_HIGH: h('Oxygen pressure is too high.', 'Check the line regulator.'),
   AIR_HIGH: h('Medical air pressure is too high.', 'Check the pressure reducing set.'),
+  SA7_LOW: h('Surgical air, which drives theatre tools, is too weak.', 'Check the receiver pressure. Tools need more pressure than breathing air.', 'Tell theatres before an operation starts.'),
+  SA7_HIGH: h('Surgical air pressure is too high.', 'Check the pressure reducing set.'),
+  N2O_LOW: h('Nitrous oxide pressure is too low for anaesthesia.', 'Check both cylinder banks and the changeover valve.', 'Tell the anaesthetist at once.'),
+  N2O_HIGH: h('Nitrous oxide pressure is too high.', 'Check the line regulator.'),
+  BANK_EMPTY: h('One cylinder bank is empty. The other is in use, so patients notice nothing.', 'Arrange full cylinders now, because there is no second reserve.'),
+  AIR_ON_RESERVE: h('The compressors cannot keep up, so cylinders are feeding medical air.', 'Check the compressors and their supply.', 'Work out how long the cylinders will last.'),
   VAC_HIGH: h('Vacuum is stronger than intended.', 'Check the vacuum regulator.'),
   PLANT_STOPPED: h('A gas plant has stopped.', 'Check its electrical supply.', 'The receiver holds only a few minutes of supply.'),
   // Water
@@ -64,9 +70,11 @@ export const ALARM_HELP: Record<string, AlarmHelp> = {
   // Lifts
   LIFT_FAULT: h('A lift has stopped on a safety fault. Someone may be inside.', 'Call the lift on its intercom.', 'Only trained people may release passengers.'),
   LIFT_NO_POWER: h('A lift has no electrical supply.', 'Check whether it stopped between floors.', 'Keep the bed lifts, which are on essential power, for patients.'),
+  LIFT_RECALL: h('The fire alarm has called every lift to a safe floor. Lifts must not be used in a fire.', 'Confirm that every car has arrived with its doors open.', 'Check that no car is stopped between floors.'),
   LIFT_MAINT: h('A lift is out of service for planned work.', 'No action. Confirm when it is due back.'),
   // Fire
   SIM_FIRE_DRILL: h('A simulated fire alarm for teaching. In a real hospital the certified fire panel is in charge, never the BMS.', 'Watch the cause and effect table to see what each system does.'),
+  DAMPER_FAIL: h('Dampers that should stop smoke did not close on the floor in alarm.', 'Compare the damper position with the command from the panel.', 'Expect smoke in the next compartments, and move people further away.'),
   DEVICE_FAULT: h('Fire detectors in this zone are not working.', 'The zone has less protection until they are repaired.', 'Arrange a fire watch if needed.'),
   ISOLATION: h('Detectors were switched off for work in the area.', 'Confirm a permit is open.', 'Restore them the same day.'),
   PANEL_ON_BATT: h('The fire panel has lost mains and runs on its battery.', 'Restore its supply before the battery runs out.'),

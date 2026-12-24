@@ -87,7 +87,7 @@ export default function BuildingSection({ compact = false }: { compact?: boolean
   const ess = e.live['ESS-DB'];
   const genOn = e.gens.filter((g) => g.st === 'READY').length;
   const genBad = e.gens.some((g) => g.st === 'FAULT' || g.st === 'UNAVAILABLE');
-  const o2Low = gas.zones.some((z) => z.O2 < 3.7);
+  const o2Low = gas.zones.some((z) => z.O2 < 320);
   const booster = water.zones.some((z) => z.pressureBar > 2);
   const risers: { id: string; name: string; short: string; to: string; speed: number; color: string }[] = [
     { id: 'grid', name: 'Normal power', short: 'Power', to: '/electrical', speed: e.live['NE-DB'] ? 0.3 + e.gridKw / 2400 : 0, color: 'var(--eq-line)' },
