@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ALARM_HELP } from '@/domain/alarmHelp';
 import { can } from '@/domain/permissions';
 import type { Alarm, Severity, Subsystem } from '@/domain/types';
 import { downloadText, fmtTime, toCsv } from '@/lib/format';
 import { deptById, locationName } from '@/seed/hospital';
 import { useTwin, useTwinStore, useUser } from '@/store/twinStore';
 import { SubsystemIcon } from '@/ui/icons';
-import { Btn, Empty, inputCls, PageHeader, Panel, Pill, SimBadge, sevTone, SourceBadge } from '@/ui';
+import { Btn, Empty, inputCls, Kpi, PageHeader, Panel, Pill, SimBadge, sevTone, SourceBadge, Tabs } from '@/ui';
 import EventList from './EventList';
 
 export const SUBSYSTEM_ROUTE: Record<Subsystem, string> = {
@@ -16,9 +17,13 @@ export const SUBSYSTEM_ROUTE: Record<Subsystem, string> = {
   water: '/water',
   lifts: '/lifts',
   fire: '/fire',
+  security: '/security',
+  cold: '/cold',
+  lighting: '/lighting',
+  energy: '/energy',
   beds: '/beds',
 };
-const SUBS: Subsystem[] = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'beds'];
+const SUBS: Subsystem[] = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'security', 'cold', 'lighting', 'energy', 'beds'];
 const PAGE = 25;
 
 function AlarmRow({ a }: { a: Alarm }) {
@@ -27,6 +32,7 @@ function AlarmRow({ a }: { a: Alarm }) {
   const user = useUser();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  const help = ALARM_HELP[a.code];
   const tone = a.state === 'cleared' ? 'off' : sevTone[a.severity];
   return (
     <>
@@ -74,7 +80,7 @@ function AlarmRow({ a }: { a: Alarm }) {
               </Btn>
             )}
             <Btn small onClick={() => setOpen((o) => !o)}>
-              {open ? 'Hide' : `Notes${a.comments.length ? ` (${a.comments.length})` : ''}`}
+              {open ? 'Hide' : `What to check${a.comments.length ? ` (${a.comments.length})` : ''}`}
             </Btn>
           </div>
         </td>
@@ -82,7 +88,17 @@ function AlarmRow({ a }: { a: Alarm }) {
       {open && (
         <tr className="border-b border-line">
           <td colSpan={6} className="bg-panel-2 px-3 py-2">
-            <p className="mb-1 text-[12.5px] text-mute">{a.description}</p>
+            {help && (
+              <div className="mb-2 max-w-[80ch] text-[13.5px]">
+                <p>{help.means}</p>
+                <ol className="mt-1 list-decimal pl-5 text-mute">
+                  {help.check.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            {a.description && <p className="mb-1 text-[12.5px] text-mute">{a.description}</p>}
             {a.comments.map((c, i) => (
               <p key={i} className="text-[12.5px]">
                 <span className="font-mono text-faint">{fmtTime(c.at, tz)}</span> <b>{c.by}:</b> {c.text}
@@ -131,6 +147,7 @@ export default function AlarmsPage() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const cur = Math.min(page, pages - 1);
   const active = twin.alarms.active();
+  const count = (x: Severity) => active.filter((a) => a.severity === x).length;
 
   const exportCsv = () =>
     downloadText(
@@ -145,7 +162,7 @@ export default function AlarmsPage() {
     <div className="space-y-3">
       <PageHeader
         title="Alarms & events"
-        sub="One alarm service for every subsystem. Repeated telemetry updates for the same condition update an existing alarm instead of creating duplicates."
+        sub="Every system reports here. Open an alarm to see what it means and what to check first."
         right={
           <>
             <SimBadge />
@@ -153,13 +170,21 @@ export default function AlarmsPage() {
           </>
         }
       />
-      <div className="flex gap-1" role="tablist">
-        {(['alarms', 'events'] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`min-h-10 rounded-md border px-4 text-[13.5px] ${tab === t ? 'border-acc bg-acc/15 text-ink' : 'border-line text-mute'}`}>
-            {t === 'alarms' ? 'Alarms' : 'Event history'}
-          </button>
-        ))}
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Kpi label="Critical" value={count('critical')} sub="act now" tone={count('critical') ? 'crit' : 'off'} />
+        <Kpi label="Warning" value={count('warning')} sub="act this shift" tone={count('warning') ? 'warn' : 'off'} />
+        <Kpi label="Not acknowledged" value={active.filter((a) => a.state === 'active' && a.severity !== 'info').length} sub="nobody has taken these yet" />
+        <Kpi label="Cleared" value={twin.alarms.list.filter((a) => a.state === 'cleared').length} sub="since the app opened" />
       </div>
+      <Tabs
+        label="Alarm views"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'alarms', label: 'Alarms', count: active.length },
+          { id: 'events', label: 'Event history' },
+        ]}
+      />
       {tab === 'alarms' ? (
         <Panel
           title="Alarm list"

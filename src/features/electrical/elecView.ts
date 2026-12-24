@@ -1,5 +1,5 @@
 /** View helpers that derive display state from the electrical model. */
-import type { ElecNode, Id } from '@/domain/types';
+import type { ElecLink, ElecNode, Id } from '@/domain/types';
 import type { TwinEngine } from '@/engine/engine';
 import type { Tone } from '@/ui';
 
@@ -46,9 +46,9 @@ export function sourcePath(t: TwinEngine, id: Id): { path: string[]; live: boole
       path.unshift('battery');
       break;
     }
-    const ps: { from: Id; role?: 'normal' | 'emergency' }[] = g.parents.get(cur)!;
+    const ps: { from: Id; role?: ElecLink['role'] }[] = g.parents.get(cur)!;
     if (!ps.length) break;
-    let next: { from: Id; role?: 'normal' | 'emergency' } | undefined = ps.find((p) => s.live[p.from]);
+    let next: { from: Id; role?: ElecLink['role'] } | undefined = ps.find((p) => s.live[p.from]);
     if (n.kind === 'ats') {
       const a = s.ats.find((x) => x.id === n.id)!;
       const role: 'normal' | 'emergency' = a.pos === 'E' ? 'emergency' : 'normal';

@@ -9,14 +9,17 @@ import type { ElecLink, ElecNode, Id } from '@/domain/types';
 import { fmtNum, humanState } from '@/lib/format';
 import { useTwin } from '@/store/twinStore';
 import { toneHex } from '@/ui';
+import { Flow, Spin } from '../schematic/symbols';
 import { genLoadPct, nodeTone } from './elecView';
 
-const HALF: Record<string, number> = { grid: 20, generator: 20, breaker: 8, transformer: 26, ats: 20, ups: 20, bus: 0, load: 0 };
+const HALF: Record<string, number> = { grid: 20, generator: 20, breaker: 13, transformer: 26, ats: 20, ups: 20, bus: 0, load: 0 };
 
 function busSpan(n: ElecNode) {
   const w = n.layout!.w ?? 100;
   return [n.layout!.x - w / 2, n.layout!.x + w / 2];
 }
+/** Wire colour shows where the power comes from. Normal grid supply stays neutral. */
+const SOURCE: Record<string, string> = { grid: '#8d9ba1', generator: '#5b9dff', ups: '#e3a32b' };
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 function wirePath(p: ElecNode, c: ElecNode, l: ElecLink): string {
@@ -60,7 +63,7 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
 
   const drawn = useMemo(() => cfg.topology.nodes.filter((n) => n.layout), [cfg]);
   const byId = twin.elec.g.byId;
-  const wires = useMemo(() => cfg.topology.links.filter((l) => byId.get(l.from)?.layout && byId.get(l.to)?.layout), [cfg, byId]);
+  const wires = useMemo(() => cfg.topology.links.filter((l) => byId.get(l.from)?.layout && byId.get(l.to)?.layout && !byId.get(l.to)!.layout!.tie && !byId.get(l.from)!.layout!.tie), [cfg, byId]);
   const s = twin.elec.s;
   void v;
 
@@ -116,7 +119,13 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
     },
   });
 
-  const ringStyle = (n: ElecNode) => (selected === n.id ? undefined : { stroke: toneHex[nodeTone(twin, n)] });
+  /** A breaker is operated from the equipment it belongs to. */
+  const owner = (id: Id) => (id === cfg.couplerNodeId ? cfg.sections[0] : ([...cfg.transformers, ...cfg.generators].find((x) => x.breakerNodeId === id)?.id ?? byId.get(cfg.topology.links.find((l) => l.from === id)!.to)!.id));
+  const ring = (n: ElecNode) => {
+    const t = nodeTone(twin, n);
+    return t === 'ok' ? 'var(--eq-line)' : toneHex[t];
+  };
+  const ringStyle = (n: ElecNode) => (selected === n.id ? undefined : { stroke: ring(n) });
 
   const valueLines = (n: ElecNode): string[] => {
     const T = twin.tel;
@@ -157,7 +166,7 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
 
   return (
     <div className="relative">
-      <div className="absolute right-2 top-2 z-10 flex gap-1">
+      <div className="absolute left-1 top-1 z-10 flex gap-1">
         <button className="flex h-9 w-9 items-center justify-center rounded-md border border-line-2 bg-panel-2" aria-label="Zoom in" onClick={() => zoom(0.8)}>
           <Plus size={16} />
         </button>
@@ -189,8 +198,7 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
             const st = wireState(l);
             return (
               <g key={l.id} data-link={l.id}>
-                <path d={d} className={`wire ${st.cls}`} />
-                {st.cls === 'flow' && <path d={d} className="flowfx" />}
+                {st.cls === 'flow' ? <Flow d={d} width={3.6} color={SOURCE[s.origin[l.from] ?? 'grid']} speed={clamp((s.nodeKw[l.to] ?? 0) / 700, 0.05, 1)} /> : <path d={d} className={`wire ${st.cls}`} />}
               </g>
             );
           })}
@@ -206,10 +214,29 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
             switch (n.kind) {
               case 'breaker': {
                 const closed = !!s.breakers[n.id];
+                const [ta, tb] = L.tie ? L.tie.map((b) => busSpan(byId.get(b)!)) : [];
                 return (
-                  <rect key={n.id} x={L.x - 7} y={L.y - 7} width={14} height={14} fill={closed ? 'var(--wire-live)' : 'var(--panel)'} stroke="var(--mute)" strokeWidth={2}>
+                  <g key={n.id} {...eqProps(owner(n.id), `${n.name}, ${closed ? 'closed' : 'open'}`)}>
                     <title>{`${n.name}: ${closed ? 'closed' : 'open'}`}</title>
-                  </rect>
+                    {L.tie &&
+                      (closed && s.live[n.id] ? (
+                        <Flow d={s.origin['Q-T1'] && s.live['Q-T1'] ? `M${ta[1]} ${L.y} H${tb[0]}` : `M${tb[0]} ${L.y} H${ta[1]}`} width={4} color={SOURCE.grid} speed={0.6} />
+                      ) : (
+                        <path d={`M${ta[1]} ${L.y} H${tb[0]}`} className="wire dead" />
+                      ))}
+                    {/* The arm swings away from its contact when the breaker opens. */}
+                    <g transform={L.tie ? `rotate(90 ${L.x} ${L.y})` : undefined}>
+                      <rect x={L.x - 9} y={L.y - 13} width={18} height={26} rx={2} fill="var(--panel)" stroke={closed ? 'var(--mute)' : 'var(--faint)'} strokeWidth={1.6} />
+                      <circle cx={L.x} cy={L.y - 9} r={2.4} fill="var(--ink)" />
+                      <circle cx={L.x} cy={L.y + 9} r={2.4} fill="var(--ink)" />
+                      <line x1={L.x} y1={L.y + 9} x2={L.x} y2={L.y - 9} stroke="var(--ink)" strokeWidth={2.8} strokeLinecap="round" className="arm" style={{ transform: `rotate(${closed ? 0 : 38}deg)`, transformOrigin: `${L.x}px ${L.y + 9}px` }} />
+                    </g>
+                    {L.tie && (
+                      <text x={L.x} y={L.y + 30} textAnchor="middle" className="val">
+                        coupler {closed ? 'closed' : 'open'}
+                      </text>
+                    )}
+                  </g>
                 );
               }
               case 'bus': {
@@ -226,16 +253,16 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
                         <text x={hasSched ? a + 4 : b} y={L.y + 22} className="lbl" textAnchor={hasSched ? 'start' : 'end'}>
                           {b - a < 300 ? n.id : n.name}
                         </text>
-                        <text x={hasSched ? b - 4 : b} y={L.y + (hasSched ? 22 : 38)} className="val" textAnchor="end">
+                        <text x={hasSched ? Math.min(b - 4, a + 330) : b} y={L.y + (hasSched ? 22 : 38)} className="val" textAnchor="end">
                           {lines[0]}
                         </text>
                       </>
                     ) : (
                       <>
-                        <text x={b} y={L.y - 10} className="lbl" textAnchor="end">
-                          {n.name}
+                        <text x={b} y={L.y - 28} className="lbl" textAnchor="end">
+                          {n.id}
                         </text>
-                        <text x={a} y={L.y - 10} className="val">
+                        <text x={b} y={L.y - 13} className="val" textAnchor="end">
                           {lines[0]}
                         </text>
                       </>
@@ -253,7 +280,11 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
                           const g = twin.elec.s.gens.find((x) => x.id === n.id);
                           const st = g?.st ?? 'STANDBY';
                           if (st === 'STANDBY' || st === 'FAULT' || st === 'UNAVAILABLE') return null;
-                          return <circle cx={L.x} cy={L.y} r={25} fill="none" stroke={st === 'CRANKING' ? 'var(--warn)' : 'var(--ok)'} strokeWidth={2} strokeDasharray="6 5" className={st === 'CRANKING' ? 'spin' : 'spin-slow'} />;
+                          return (
+                            <Spin x={L.x} y={L.y} speed={st === 'CRANKING' ? 0.15 : 0.5}>
+                              <circle cx={L.x} cy={L.y} r={25} fill="none" stroke="#5b9dff" strokeWidth={2.4} strokeDasharray="9 6" />
+                            </Spin>
+                          );
                         })()}
                       <circle className="ring" cx={L.x} cy={L.y} r={20} fill="var(--panel-2)" strokeWidth={2.5} style={ringStyle(n)} />
                       {n.kind === 'grid' ? (
@@ -275,7 +306,7 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
                   <g key={n.id}>
                     <g {...eqProps(n.id, n.name)}>
                       <circle className="ring" cx={L.x} cy={L.y - 9} r={14} fill="var(--panel-2)" strokeWidth={2.5} style={ringStyle(n)} />
-                      <circle cx={L.x} cy={L.y + 9} r={14} fill="none" strokeWidth={2.5} stroke={toneHex[nodeTone(twin, n)]} />
+                      <circle cx={L.x} cy={L.y + 9} r={14} fill="none" strokeWidth={2.5} stroke={ring(n)} />
                     </g>
                     <text x={L.x + 26} y={L.y - 4} className="lbl">
                       {n.id}
@@ -315,7 +346,7 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
                         UPS
                       </text>
                       <rect x={L.x - 20} y={L.y + 8} width={40} height={6} fill="var(--line)" />
-                      <rect x={L.x - 20} y={L.y + 8} width={(40 * u.soc) / 100} height={6} fill={u.soc < 20 ? '#ef5350' : u.mode === 'BATTERY' ? '#e3a32b' : '#3fbf7f'} />
+                      <rect x={L.x - 20} y={L.y + 8} width={(40 * u.soc) / 100} height={6} fill={u.soc < 20 ? '#ef5350' : u.mode === 'BATTERY' ? '#e3a32b' : 'var(--eq-line)'} />
                     </g>
                     <text x={L.x + 36} y={L.y - 4} className="lbl">
                       {n.id}
@@ -337,8 +368,7 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
                   const on = s.loadOn[l!.id];
                   const shed = s.shed.includes(l!.id);
                   const trip = s.tripped.includes(l!.id);
-                  const onBatt = on && s.origin[l!.id] === 'ups';
-                  const col = on ? (onBatt ? '#5b9dff' : '#3fbf7f') : shed ? '#e3a32b' : '#ef5350';
+                  const col = on ? SOURCE[s.origin[l!.id] ?? 'grid'] : shed ? '#e3a32b' : '#ef5350';
                   const y = n.layout!.y + 42 + i * 17;
                   const maxCh = Math.floor((width - 70) / 6.8);
                   const name = l!.name.length > maxCh ? `${l!.name.slice(0, maxCh - 1)}…` : l!.name;
@@ -362,37 +392,28 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
         </svg>
       </div>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-mute" aria-label="Diagram legend">
-        <li className="flex items-center gap-1.5">
-          <svg width="28" height="8" aria-hidden>
-            <line x1="0" x2="28" y1="4" y2="4" stroke="var(--wire-live)" strokeWidth="3" />
-          </svg>
-          Energised, power flowing
-        </li>
-        <li className="flex items-center gap-1.5">
-          <svg width="28" height="8" aria-hidden>
-            <line x1="0" x2="28" y1="4" y2="4" stroke="var(--mute)" strokeWidth="3" />
-          </svg>
-          Energised, no flow
-        </li>
+        {[
+          [SOURCE.grid, 'From the grid'],
+          [SOURCE.generator, 'From generators'],
+          [SOURCE.ups, 'From a UPS battery'],
+        ].map(([c, t]) => (
+          <li key={t} className="flex items-center gap-1.5">
+            <span className="inline-block h-1 w-7 rounded-sm" style={{ background: c }} aria-hidden /> {t}
+          </li>
+        ))}
         <li className="flex items-center gap-1.5">
           <svg width="28" height="8" aria-hidden>
             <line x1="0" x2="28" y1="4" y2="4" stroke="var(--wire-dead)" strokeWidth="3" strokeDasharray="5 5" />
           </svg>
-          De-energised
+          No voltage
         </li>
-        <li>■ breaker closed · □ open</li>
-        <li className="flex items-center gap-1">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-ok" /> supplied
+        <li className="flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-warn" /> load shed
         </li>
-        <li className="flex items-center gap-1">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-sim" /> on UPS battery
+        <li className="flex items-center gap-1.5">
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-crit" /> load without supply
         </li>
-        <li className="flex items-center gap-1">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-warn" /> shed
-        </li>
-        <li className="flex items-center gap-1">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-crit" /> no supply
-        </li>
+        <li>Moving marks show power flow. They move faster when more power flows.</li>
         <li>Ctrl/⌘ + scroll to zoom, drag to pan</li>
       </ul>
     </div>

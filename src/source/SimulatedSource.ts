@@ -22,6 +22,12 @@ const NEEDS: Partial<Record<Command['type'], Permission>> = {
   advanceWorkOrder: 'maintenance.edit',
   setWardThresholds: 'config.edit',
   setSimParams: 'config.edit',
+  setLabSpeed: 'sim.run',
+  setSetpoint: 'control.operate',
+  setOutput: 'control.operate',
+  tuneLoop: 'control.operate',
+  setSchedule: 'control.operate',
+  resetControls: 'control.operate',
 };
 
 /**
@@ -33,7 +39,7 @@ const NEEDS: Partial<Record<Command['type'], Permission>> = {
  */
 export class SimulatedSource implements TwinSource {
   readonly kind = 'simulated' as const;
-  readonly clock: ClockState = { playing: true, speed: 5 };
+  readonly clock: ClockState = { playing: true, speed: 5, labSpeed: 1 };
   readonly audit: AuditEntry[] = [];
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -70,9 +76,9 @@ export class SimulatedSource implements TwinSource {
     const real = Math.min(1, (now - this.last) / 1000);
     this.last = now;
     if (!this.clock.playing) return;
-    // Outside a run the twin runs at real time; runs use the chosen speed.
+    // Outside a run the twin keeps real time unless the lab speed is raised; runs use their own speed.
     const runActive = !!this.twin.rs && !this.twin.rs.complete;
-    this.acc += real * (runActive ? this.clock.speed : 1);
+    this.acc += real * (runActive ? this.clock.speed : this.clock.labSpeed);
     let n = 0;
     while (this.acc >= DT && n < 400) {
       this.twin.tick(DT);
@@ -88,6 +94,10 @@ export class SimulatedSource implements TwinSource {
     if (n) this.emit();
   }
 
+  private logControl(assetId: string, text: string, user: DemoUser) {
+    this.twin.log({ kind: 'command', severity: 'info', subsystem: this.twin.assets.get(assetId)?.subsystem ?? 'system', assetId, text: `${assetId}: ${text} (${user.name})` });
+  }
+
   private record(user: DemoUser, action: string, target: string, allowed: boolean) {
     this.audit.unshift({ id: `AUD-${++this.auditSeq}`, at: new Date().toISOString(), user: user.name, role: user.role, action, target, allowed });
     if (this.audit.length > 500) this.audit.length = 500;
@@ -98,9 +108,10 @@ export class SimulatedSource implements TwinSource {
     let need = NEEDS[cmd.type];
     if (cmd.type === 'startRun') {
       const sc = t.scenario(cmd.scenarioId);
-      if (sc?.requires === 'sim.run_restricted' || (cmd.faults?.length ?? 0) > 0) need = 'sim.run_restricted';
+      // Students may start an exercise although it injects faults.
+      if (!sc?.hidden && (sc?.requires === 'sim.run_restricted' || (cmd.faults?.length ?? 0) > 0)) need = 'sim.run_restricted';
     }
-    const target = 'scenarioId' in cmd ? cmd.scenarioId : 'alarmId' in cmd ? cmd.alarmId : 'bedId' in cmd ? cmd.bedId : 'workOrderId' in cmd ? cmd.workOrderId : 'wardId' in cmd ? cmd.wardId : 'wo' in cmd ? cmd.wo.assetId : cmd.type === 'setSimParams' ? 'simulation parameters' : '';
+    const target = 'scenarioId' in cmd ? cmd.scenarioId : 'alarmId' in cmd ? cmd.alarmId : 'bedId' in cmd ? cmd.bedId : 'workOrderId' in cmd ? cmd.workOrderId : 'wardId' in cmd ? cmd.wardId : 'wo' in cmd ? cmd.wo.assetId : 'pointId' in cmd ? cmd.pointId : cmd.type === 'setSimParams' ? 'simulation parameters' : '';
     if (need && !can(user.role, need)) {
       this.record(user, cmd.type, target, false);
       return { ok: false, error: `Your role (${user.role.replace(/_/g, ' ')}) is not permitted to do this.` };
@@ -182,6 +193,42 @@ export class SimulatedSource implements TwinSource {
           t.params = structuredClone(cmd.params);
           t.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Simulation parameters updated by ${user.name}` });
         }
+        break;
+      case 'setLabSpeed':
+        this.clock.labSpeed = Math.max(1, Math.min(MAX_SPEED, cmd.speed));
+        break;
+      case 'setSetpoint': {
+        const s = t.ctl.setpoints.get(cmd.pointId);
+        const from = s?.value;
+        const err = t.ctl.setSetpoint(cmd.pointId, cmd.value);
+        if (err) res = { ok: false, error: err };
+        else this.logControl(s!.assetId, `${s!.label} setpoint changed from ${from} to ${cmd.value} ${s!.unit}`, user);
+        break;
+      }
+      case 'setOutput': {
+        const err = t.ctl.setOutput(cmd.pointId, cmd.mode, cmd.value);
+        if (err) res = { ok: false, error: err };
+        else {
+          const o = t.ctl.out(cmd.pointId);
+          this.logControl(o.assetId, `${o.label} ${o.mode === 'auto' ? 'returned to auto' : `set to manual ${o.kind === 'DO' ? (o.manual ? 'on' : 'off') : `${Math.round(o.manual)}%`}`}`, user);
+        }
+        break;
+      }
+      case 'tuneLoop': {
+        const err = t.ctl.tune(cmd.pointId, cmd.kp, cmd.ti);
+        if (err) res = { ok: false, error: err };
+        else this.logControl(t.ctl.loops.get(cmd.pointId)!.assetId, `Loop ${cmd.pointId} tuned: gain ${cmd.kp}, integral time ${cmd.ti} s`, user);
+        break;
+      }
+      case 'setSchedule': {
+        const err = t.ctl.setSchedule(cmd.pointId, cmd.enabled, cmd.startH, cmd.stopH);
+        if (err) res = { ok: false, error: err };
+        else this.logControl(cmd.pointId, cmd.enabled ? `Schedule set to ${cmd.startH}:00-${cmd.stopH}:00` : 'Schedule off: runs 24 hours', user);
+        break;
+      }
+      case 'resetControls':
+        t.ctl.restoreDefaults();
+        t.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `All setpoints, modes, tuning and schedules returned to default by ${user.name}` });
         break;
     }
     this.record(user, cmd.type, target, true);

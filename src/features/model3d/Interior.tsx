@@ -12,6 +12,7 @@ import type { TwinEngine } from '@/engine/engine';
 import { WARDS } from '@/seed/hospital';
 import { BED_SLOTS, ROOM_LABELS, WALLS, whereIs, type Seg } from './floorPlan';
 import { C, CORE, CORRIDOR, PLATE_D, PLATE_W, S, STAIRS, SUBSYSTEM_MARKERS, toWorld, type AssetPlacement } from './layout3d';
+import type { Activity } from './services3d';
 import { SLAB, reducedMotion, stop, useLabelPortal } from './sceneUtil';
 
 export const WALL_H = 0.28;
@@ -247,6 +248,86 @@ interface Model {
 
 function modelFor(p: AssetPlacement, c: string): Model {
   const t = p.asset.type.toLowerCase();
+  if (t.includes('stair pressurisation'))
+    return {
+      r: 1.6,
+      h: 2.2,
+      node: (
+        <>
+          <Box p={[0, 0.1, 0]} s={[2.6, 0.2, 2.6]} c={DARK} />
+          <Cyl p={[0, 1.1, 0]} r={1.1} h={1.8} c={METAL} />
+        </>
+      ),
+    };
+  if (t.includes('refrigerator') || t.includes('freezer'))
+    return {
+      r: 1.1,
+      h: 2.4,
+      node: (
+        <>
+          <Box p={[0, 1.15, 0]} s={[1.6, 2.2, 1.3]} c="#dfe5ea" m={0.15} />
+          <Box p={[0, 1.2, 0.66]} s={[1.3, 1.7, 0.04]} c="#5b7f95" m={0.7} r={0.15} />
+          <Box p={[0.55, 1.2, 0.71]} s={[0.07, 0.7, 0.06]} c={DARK} />
+        </>
+      ),
+    };
+  if (t.includes('server room'))
+    return {
+      r: 2,
+      h: 2.5,
+      node: (
+        <>
+          {[-1.2, 0, 1.2].map((x) => (
+            <group key={x} position={[x, 0, 0]}>
+              <Box p={[0, 1.15, 0]} s={[1.05, 2.3, 1.2]} c="#20262e" m={0.4} />
+              {[0.4, 0.8, 1.2, 1.6, 2].map((yy) => (
+                <Box key={yy} p={[0, yy, 0.61]} s={[0.85, 0.24, 0.02]} c="#39434f" />
+              ))}
+            </group>
+          ))}
+        </>
+      ),
+    };
+  if (t.includes('computer room air')) return { r: 1.2, h: 2.4, node: cabinet('#c3ccd4', 1.7, 1) };
+  if (t.includes('battery system')) return { r: 1.1, h: 2.4, node: cabinet('#8fa79a', 1.6, 2) };
+  if (t.includes('server') || t.includes('recorder') || t.includes('access control panel')) return { r: 0.9, h: 2.4, node: cabinet('#39434f', 1.1, 1) };
+  if (t === 'camera')
+    return {
+      r: 0.8,
+      h: 2.9,
+      node: (
+        <>
+          <Cyl p={[0, 1.3, 0]} r={0.05} h={2.6} c={STEEL} />
+          <Box p={[0, 2.6, 0.2]} s={[0.35, 0.3, 0.8]} c="#e2e8f0" />
+          <Cyl p={[0, 2.6, 0.64]} r={0.12} h={0.1} c="#111827" rot={[Math.PI / 2, 0, 0]} />
+        </>
+      ),
+    };
+  if (t === 'controlled door')
+    return {
+      r: 1.2,
+      h: 2.6,
+      node: (
+        <>
+          <Box p={[-0.95, 1.2, 0]} s={[0.12, 2.4, 0.3]} c={DARK} />
+          <Box p={[0.95, 1.2, 0]} s={[0.12, 2.4, 0.3]} c={DARK} />
+          <Box p={[0, 2.4, 0]} s={[2, 0.12, 0.3]} c={DARK} />
+          <Box p={[0, 1.17, 0]} s={[1.75, 2.3, 0.08]} c="#9db0bf" m={0.2} />
+        </>
+      ),
+    };
+  if (t.includes('calorifier'))
+    return {
+      r: 1.5,
+      h: 3.2,
+      node: (
+        <>
+          <Cyl p={[0, 0.15, 0]} r={1.1} h={0.3} c={DARK} />
+          <Cyl p={[0, 1.6, 0]} r={1.15} h={2.6} c="#c9a79b" m={0.35} seg={28} />
+          <Box p={[0, 1.2, 1.15]} s={[0.6, 0.7, 0.2]} c={DARK} />
+        </>
+      ),
+    };
   if (t.includes('generator'))
     return {
       r: 2.6,
@@ -320,6 +401,21 @@ function modelFor(p: AssetPlacement, c: string): Model {
           <Cyl p={[0, 0.75, 0.45]} r={0.48} h={3.8} c={METAL} rot={ALONG_X} />
           <Box p={[-0.4, 1.55, 0]} s={[1.3, 0.6, 0.9]} c={STEEL} />
           <Box p={[2.25, 0.85, 0]} s={[0.3, 1.4, 0.9]} c={DARK} />
+        </>
+      ),
+    };
+  if (t.includes('cooling tower'))
+    return {
+      r: 3,
+      h: 3.4,
+      node: (
+        <>
+          <Box p={[0, 0.2, 0]} s={[3.6, 0.4, 3.2]} c={DARK} />
+          <Box p={[0, 1.5, 0]} s={[3.4, 2.2, 3]} c={METAL} />
+          {[0.7, 1.1, 1.5, 1.9].map((yy) => (
+            <Box key={yy} p={[0, yy, 1.52]} s={[3, 0.14, 0.04]} c={DARK} />
+          ))}
+          <Cyl p={[0, 2.85, 0]} r={1.15} h={0.5} c={c} />
         </>
       ),
     };
@@ -462,12 +558,73 @@ function modelFor(p: AssetPlacement, c: string): Model {
   };
 }
 
+/** Where the turning part of a machine sits on its model: position, radius and whether it lies flat. */
+function rotorFor(type: string): { p: V3; r: number; axis: 'x' | 'y' | 'z' } | null {
+  const t = type.toLowerCase();
+  if (t.includes('cooling tower')) return { p: [0, 3.15, 0], r: 1.05, axis: 'y' };
+  if (t.includes('stair pressurisation')) return { p: [0, 2.05, 0], r: 0.95, axis: 'y' };
+  if (t.includes('pump') && !t.includes('vacuum')) return { p: [-0.92, 0.55, 0], r: 0.36, axis: 'x' };
+  if (t.includes('generator')) return { p: [2.16, 1.15, 0], r: 0.62, axis: 'x' };
+  if (t.includes('air handling')) return { p: [0.62, 0.95, 0.96], r: 0.56, axis: 'z' };
+  if (t.includes('chiller')) return { p: [0.32, 1.55, 0], r: 0.4, axis: 'x' };
+  if (t.includes('compressor') || t.includes('vacuum')) return { p: [-0.6, 0.75, 0.6], r: 0.42, axis: 'z' };
+  if (t.includes('computer room air')) return { p: [0, 0.75, 0.45], r: 0.5, axis: 'z' };
+  if (t.includes('refrigerator') || t.includes('freezer')) return { p: [0, 2.3, 0], r: 0.4, axis: 'y' };
+  return null;
+}
+const ROT: Record<'x' | 'y' | 'z', V3> = { x: [0, Math.PI / 2, 0], y: [-Math.PI / 2, 0, 0], z: [0, 0, 0] };
+
+/** Fan or motor blades. One blade is pale, so a slow turn is easy to see. */
+function Rotor({ p, r, axis, spin }: { p: V3; r: number; axis: 'x' | 'y' | 'z'; spin: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const v = useRef(0);
+  useFrame((_, dt) => {
+    // Machines take a moment to speed up and run down.
+    v.current += (spin - v.current) * Math.min(1, dt * 1.5);
+    if (ref.current && !reducedMotion) ref.current.rotation.z -= Math.min(dt, 0.1) * v.current * 9;
+  });
+  return (
+    <group position={p} rotation={ROT[axis]}>
+      <mesh raycast={() => null}>
+        <circleGeometry args={[r * 1.08, 24]} />
+        <meshStandardMaterial color="#151b22" side={THREE.DoubleSide} />
+      </mesh>
+      <group ref={ref} position={[0, 0, 0.03]}>
+        {[0, 1].map((i) => (
+          <mesh key={i} rotation={[0, 0, (i * Math.PI) / 2]} raycast={() => null}>
+            <planeGeometry args={[r * 0.36, r * 1.9]} />
+            <meshStandardMaterial color={i === 0 && spin > 0 ? '#eaf4ff' : spin > 0 ? '#9fb4c6' : '#5b6572'} side={THREE.DoubleSide} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
+/** Level gauge beside a tank. */
+function Gauge({ fill, r, h }: { fill: number; r: number; h: number }) {
+  const f = Math.max(0.01, Math.min(1, fill));
+  return (
+    <group position={[r * 0.72, 0.15, r * 0.72]}>
+      <mesh position={[0, h / 2, 0]} raycast={() => null}>
+        <boxGeometry args={[0.5, h, 0.5]} />
+        <meshStandardMaterial color="#0f1720" />
+      </mesh>
+      <mesh position={[0, (h * f) / 2, 0.02]} raycast={() => null}>
+        <boxGeometry args={[0.36, h * f, 0.52]} />
+        <meshStandardMaterial color="#7cc4f5" emissive="#3f95d8" emissiveIntensity={0.5} />
+      </mesh>
+    </group>
+  );
+}
+
 /** One piece of equipment at its placement: model, alarm beacon, selection ring and label. */
-export function Equipment({ pl, y, status, selected, showLabel, onSelect }: { pl: AssetPlacement; y: number; status: Status; selected: boolean; showLabel: boolean; onSelect: () => void }) {
+export function Equipment({ pl, y, status, selected, showLabel, act, onSelect }: { pl: AssetPlacement; y: number; status: Status; selected: boolean; showLabel: boolean; act?: Activity; onSelect: () => void }) {
   const [hover, setHover] = useState(false);
   const portal = useLabelPortal();
   const color = SUBSYSTEM_MARKERS.find((m) => m.id === pl.asset.subsystem)?.color ?? '#e2e8f0';
   const model = useMemo(() => modelFor(pl, color), [pl, color]);
+  const rotor = useMemo(() => rotorFor(pl.asset.type), [pl]);
   const [x, z] = toWorld(pl.x, pl.z);
   const alarm = status === 'critical' ? C.critical : status === 'warning' ? C.warning : null;
   const beacon = useRef<THREE.Mesh>(null);
@@ -499,6 +656,14 @@ export function Equipment({ pl, y, status, selected, showLabel, onSelect }: { pl
         }}
       >
         {model.node}
+        {rotor && act?.spin !== undefined && <Rotor {...rotor} spin={act.spin} />}
+        {act?.fill !== undefined && <Gauge fill={act.fill} r={model.r - 0.3} h={model.h - 0.6} />}
+        {act?.lamp && (
+          <mesh position={[0, model.h + 0.15, 0]} raycast={() => null}>
+            <sphereGeometry args={[0.28, 12, 8]} />
+            <meshStandardMaterial color={act.lamp} emissive={act.lamp} emissiveIntensity={0.9} toneMapped={false} />
+          </mesh>
+        )}
         {(selected || hover) && (
           <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]} raycast={() => null}>
             <ringGeometry args={[model.r + 0.25, model.r + 0.55, 40]} />

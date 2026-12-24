@@ -44,7 +44,7 @@ describe('cross-system effects of a grid failure', () => {
     const g = getModel<GasModel>(e.subsystems, 'medical_gas');
     expect(g.s.airPlantRunning).toBe(false);
     expect(g.s.source).toBe('VIE');
-    expect(g.s.zones[0].O2).toBeGreaterThan(3.9);
+    expect(g.s.zones[0].O2).toBeGreaterThan(390);
   });
   it('passenger lifts lose supply, bed lifts return on generator', () => {
     const e = eng();

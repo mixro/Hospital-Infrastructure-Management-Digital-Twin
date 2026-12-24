@@ -48,8 +48,10 @@ export const SPOT: Record<string, { x: number; z: number }> = {
   'GEN-BUS': { x: 21, z: 10 },
   // B1 transformer & switchgear room
   GRID: { x: 31, z: 5 },
-  'TX-1': { x: 34, z: 10 },
-  MLVS: { x: 42, z: 6 },
+  'TX-1': { x: 33.5, z: 9.5 },
+  'TX-2': { x: 33.5, z: 14 },
+  'MLVS-A': { x: 40, z: 6 },
+  'MLVS-B': { x: 44, z: 6 },
   'ATS-1': { x: 40, z: 13 },
   'ESS-DB': { x: 44, z: 13 },
   'NE-DB': { x: 47, z: 9 },
@@ -61,25 +63,72 @@ export const SPOT: Record<string, { x: number; z: number }> = {
   // B1 HVAC plant room
   'CH-1': { x: 9, z: 38 },
   'CH-2': { x: 9, z: 42.5 },
-  'CHWP-1': { x: 18, z: 38.5 },
-  'CHWP-2': { x: 22, z: 38.5 },
+  'CHW-PLANT': { x: 4.5, z: 40.2 },
+  'CHWP-1': { x: 16, z: 37.5 },
+  'CHWP-2': { x: 20, z: 37.5 },
+  'CHWP-3': { x: 24, z: 37.5 },
+  'CWP-1': { x: 16, z: 42.5 },
+  'CWP-2': { x: 20, z: 42.5 },
+  'CWP-3': { x: 24, z: 42.5 },
   // B1 medical gas plant room
-  'MA-1': { x: 33, z: 38.5 },
-  'VAC-1': { x: 33, z: 42.5 },
-  'O2-MAN': { x: 40.5, z: 38 },
+  'AC-1': { x: 31, z: 37 },
+  'AC-2': { x: 34, z: 37 },
+  'AC-3': { x: 37, z: 37 },
+  'MA-1': { x: 39.5, z: 37.5 },
+  'AIR-MAN': { x: 40.5, z: 40.3 },
+  'VP-1': { x: 31, z: 42.5 },
+  'VP-2': { x: 34, z: 42.5 },
+  'VP-3': { x: 37, z: 42.5 },
+  'VAC-1': { x: 40, z: 43 },
+  'O2-MAN': { x: 44, z: 36.7 },
+  'N2O-MAN': { x: 47.3, z: 36.7 },
   'O2-VIE': { x: 45.5, z: 41.5 },
   // B1 water plant room
   'WM-1': { x: 6, z: 50 },
   'TK-1': { x: 12.5, z: 52.5 },
   'TP-1': { x: 20, z: 50 },
   'TP-2': { x: 24, z: 50 },
-  'BP-1': { x: 28, z: 50 },
   'UV-1': { x: 35, z: 51 },
+  'WTR-CTRL': { x: 30, z: 48.5 },
+  'CAL-1': { x: 53, z: 50 },
+  'CAL-2': { x: 57, z: 50 },
+  'HWP-1': { x: 61, z: 50 },
+  'HWP-2': { x: 64, z: 50 },
+  'HWS-CTRL': { x: 66.5, z: 48.5 },
+  'SUMP-1': { x: 56, z: 55.5 },
+  'SP-1': { x: 61, z: 55.5 },
+  'SP-2': { x: 64, z: 55.5 },
   'FP-1': { x: 44, z: 50 },
   'FP-J': { x: 48, z: 50 },
   // Roof
   'TK-2': { x: 41, z: 46 },
+  'BP-1': { x: 48.5, z: 45 },
+  'BP-2': { x: 48.5, z: 48 },
+  'LGC-1': { x: 66, z: 21.5 },
+  'SPF-1': { x: 5, z: 24 },
+  'SPF-2': { x: 95, z: 24 },
+  'CT-1': { x: 74, z: 15 },
+  'CT-2': { x: 86.5, z: 15 },
   'FACP-1': { x: 40, z: 32.5 },
+  'ELB-1': { x: 56.5, z: 14 },
+  'EMS-1': { x: 36, z: 5 },
+  // Controlled doors with a camera beside each
+  'DOOR-ENT': { x: 69, z: 58.6 },
+  'CAM-1': { x: 73, z: 58.6 },
+  'DOOR-ED': { x: 1.6, z: 38 },
+  'CAM-2': { x: 1.6, z: 42 },
+  'DOOR-PHA': { x: 83, z: 27.4 },
+  'CAM-3': { x: 86, z: 27.4 },
+  'DOOR-ICU': { x: 24, z: 27.4 },
+  'CAM-4': { x: 27, z: 27.4 },
+  'DOOR-THR': { x: 67, z: 27.4 },
+  'CAM-5': { x: 70, z: 27.4 },
+  'DOOR-MAT': { x: 29, z: 27.4 },
+  'CAM-6': { x: 32, z: 27.4 },
+  'DOOR-ITC': { x: 85.5, z: 24 },
+  'CAM-7': { x: 85.5, z: 20 },
+  'DOOR-PLT': { x: 69, z: 28.5 },
+  'CAM-8': { x: 69, z: 31.5 },
   ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`LIFT-${i + 1}`, { x: LIFT_X(i), z: CORE.z + CORE.d / 2 }])),
 };
 /** Plate x of the water riser and fire zone panels on each floor's corridor wall. */
@@ -139,6 +188,7 @@ function floorSpot(a: Asset): { x: number; z: number } | null {
   if (dept && a.type === 'Air handling unit') return { x: dept.plate.x + 5, z: 5 };
   if (dept && a.subsystem === 'medical_gas') return { x: dept.plate.x + dept.plate.w / 2, z: CORRIDOR.z0 + 0.5 };
   if (a.subsystem === 'water' && floorById.has(a.locationId)) return { x: WZ_X, z: CORRIDOR.z1 - 0.5 };
+  if (a.type === 'Smoke damper group') return { x: 36, z: CORRIDOR.z0 + 0.5 };
   if (a.subsystem === 'fire' && floorById.has(a.locationId)) return { x: FZ_X, z: CORRIDOR.z1 - 0.5 };
   return null;
 }
@@ -253,6 +303,9 @@ export const SUBSYSTEM_MARKERS: { id: Subsystem; label: string; color: string }[
   { id: 'medical_gas', label: 'Medical gas', color: '#a78bfa' },
   { id: 'water', label: 'Water', color: '#60a5fa' },
   { id: 'fire', label: 'Fire', color: '#fb7185' },
+  { id: 'security', label: 'Security & nurse call', color: '#94b8d0' },
+  { id: 'cold', label: 'Cold storage & IT', color: '#7dd3fc' },
+  { id: 'lighting', label: 'Lighting', color: '#fde68a' },
 ];
 
 export { DEPARTMENTS, FLOORS, ROOMS };

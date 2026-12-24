@@ -15,7 +15,7 @@ import { Btn, Empty, Field, inputCls, Kpi, PageHeader, Panel, Pill, SimBadge, st
 import AssetDetail from './AssetDetail';
 
 type Tab = 'register' | 'orders' | 'schedules' | 'dashboard';
-const SUBS: Subsystem[] = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire'];
+const SUBS: Subsystem[] = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'security', 'cold', 'lighting', 'energy'];
 export const WO_TONE: Record<WorkOrderStatus, Tone> = { planned: 'off', in_progress: 'sim', overdue: 'crit', completed: 'ok' };
 const WO_LABEL: Record<WorkOrderStatus, string> = { planned: 'planned', in_progress: 'in progress', overdue: 'overdue', completed: 'completed' };
 const MAINT_TONE = { overdue: 'crit', in_progress: 'sim', due_soon: 'warn', ok: 'ok', none: 'off' } as const;

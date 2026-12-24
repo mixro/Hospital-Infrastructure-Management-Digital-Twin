@@ -22,7 +22,7 @@ describe('topology', () => {
   });
   it('rejects a cycle', () => {
     const bad = structuredClone(ELECTRICAL);
-    bad.topology.links.push({ id: 'loop', from: 'ESS-DB', to: 'MLVS' });
+    bad.topology.links.push({ id: 'loop', from: 'ESS-DB', to: 'MLVS-B' });
     expect(() => buildGraph(bad)).toThrow(/cycle/);
   });
 });

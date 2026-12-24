@@ -3,15 +3,37 @@
  * department power status. Values are generated from the model state, so e.g.
  * generator current follows the loads the generator is actually supplying.
  */
-import type { Department, Id, Status } from '@/domain/types';
+import type { Department, Id, Status, TelemetryPoint } from '@/domain/types';
 import type { ElectricalConfig } from '@/seed/electrical';
 import type { TickCtx } from './context';
+import type { ControlBank } from './controls';
 import type { ElectricalModel } from './electrical';
+import { manualAlarms } from './subsystems/util';
 import type { Telemetry } from './telemetry';
 
 const SQ3 = Math.sqrt(3);
 
-export function registerElectricalPoints(tel: Telemetry, cfg: ElectricalConfig) {
+export function registerElectricalPoints(telemetry: Telemetry, cfg: ElectricalConfig, ctl: ControlBank) {
+  // The BMS reads electrical equipment through a gateway to the meters, generator panels and UPS cards.
+  const tel = {
+    define: (assetId: Id, key: string, label: string, unit: string, decimals: number, extra: Partial<TelemetryPoint> = {}) =>
+      telemetry.define(assetId, key, label, unit, decimals, { controller: 'GW-ELEC', io: ['energy', 'runtime', 'source', 'transfers', 'starts'].includes(key) ? 'AV' : unit ? 'AI' : 'DI', ...extra }),
+  };
+  for (const g of cfg.generators) {
+    ctl.addOutput(g.id, 'test', 'Test run without load', 'DO');
+    tel.define(g.id, 'test', 'Test run command', '', 0, { io: 'DO' });
+  }
+  for (const id of cfg.atsIds) {
+    ctl.addOutput(id, 'test', 'Transfer test with load', 'DO');
+    tel.define(id, 'test', 'Transfer test command', '', 0, { io: 'DO' });
+  }
+  for (const x of cfg.transformers) {
+    ctl.addOutput(x.id, 'cb', 'Low voltage breaker closed', 'DO');
+    tel.define(x.id, 'cb', 'Breaker close command', '', 0, { io: 'DO' });
+    tel.define(x.id, 'cb_fb', 'Breaker closed', '', 0);
+  }
+  ctl.addOutput(cfg.sections[0], 'coupler', 'Bus coupler closed', 'DO');
+  tel.define(cfg.sections[0], 'coupler', 'Bus coupler closed', '', 0);
   const V = cfg.nominalV;
   const vLim = { loLo: V * 0.9, lo: V * 0.95, hi: V * 1.05, hiHi: V * 1.1 };
   const fLim = { loLo: 49, lo: 49.5, hi: 50.5, hiHi: 51 };
@@ -72,6 +94,7 @@ export function registerElectricalPoints(tel: Telemetry, cfg: ElectricalConfig) 
     tel.define(n.id, 'v', 'Bus voltage', 'V', 0, { limits: vLim });
     for (const ph of ['a', 'b', 'c']) tel.define(n.id, `i_${ph}`, `Phase ${ph.toUpperCase()} current`, 'A', 0);
     tel.define(n.id, 'kw', 'Power', 'kW', 0);
+    tel.define(n.id, 'energy', 'Energy since start', 'kWh', 1);
     tel.define(n.id, 'source', 'Source path', '', 0);
   }
 }
@@ -96,7 +119,7 @@ function phaseCurrents(kw: number, v: number, pf: number, id: string): [number, 
   return [i * k[0], i * k[1], i * k[2]];
 }
 
-export function writeElectrical(m: ElectricalModel, ctx: TickCtx) {
+export function writeElectrical(m: ElectricalModel, ctx: TickCtx, ctl: ControlBank) {
   const s = m.s;
   const tel = ctx.tel;
   const w = (a: Id, k: string, v: number | string | boolean) => tel.write(a, k, v, ctx.t, ctx.iso, { runId: ctx.runId });
@@ -127,8 +150,11 @@ export function writeElectrical(m: ElectricalModel, ctx: TickCtx) {
     w(t.id, 'v_sec', on ? gv : 0);
     phaseCurrents(kw, gv, pf, t.id).forEach((i, n) => w(t.id, `i_${'abc'[n]}`, i));
     w(t.id, 'loading', loading);
-    w(t.id, 'temp', 34 + loading * 0.42 + ctx.rng.jitter(0.3));
-    w(t.id, 'trip', false);
+    w(t.id, 'temp', (on ? 34 : 30) + loading * 0.42 + ctx.rng.jitter(0.3));
+    const trip = s.txTrip.includes(t.id);
+    w(t.id, 'trip', trip);
+    w(t.id, 'cb_fb', !!s.breakers[t.breakerNodeId]);
+    ctx.alarms.set(trip, { code: 'TX_TRIP', assetId: t.id, subsystem: 'electrical', severity: 'critical', title: 'Transformer tripped by its protection', locationId: 'RM-SWG' }, ctx);
   }
 
   for (const g of s.gens) {
@@ -189,8 +215,16 @@ export function writeElectrical(m: ElectricalModel, ctx: TickCtx) {
     w(n.id, 'v', bv);
     phaseCurrents(kw, bv, 0.9, n.id).forEach((i, k) => w(n.id, `i_${'abc'[k]}`, i));
     w(n.id, 'kw', kw);
+    w(n.id, 'energy', s.boardKwh[n.id] ?? 0);
     w(n.id, 'source', !on ? 'Dead' : o === 'grid' ? 'Grid' : o === 'generator' ? 'Generator' : o === 'ups' ? 'UPS battery' : 'Unknown');
   }
+
+  const testable = [...m.cfg.transformers.map((x) => [x.id, 'cb']), ...m.cfg.generators.map((x) => [x.id, 'test']), ...m.cfg.atsIds.map((x) => [x, 'test'])];
+  for (const [id, key] of testable) w(id, key, ctl.out(`${id}.${key}`).cmd > 0);
+  manualAlarms(ctx, ctl, 'electrical', [...testable.map(([id]) => id), m.cfg.sections[0]], (id) => (id.startsWith('GEN') ? 'RM-GEN' : 'RM-SWG'));
+  const coupled = !!s.breakers[m.cfg.couplerNodeId];
+  w(m.cfg.sections[0], 'coupler', coupled);
+  ctx.alarms.set(coupled && s.grid, { code: 'ONE_TX', assetId: m.cfg.sections[0], subsystem: 'electrical', severity: 'warning', title: 'Bus coupler closed: one transformer supplies the hospital', locationId: 'RM-SWG' }, ctx);
 
   // System-level alarms
   ctx.alarms.set(!s.grid, { code: 'GRID_LOSS', assetId: 'GRID', subsystem: 'electrical', severity: 'critical', title: 'National grid supply lost', description: 'Incoming utility supply is unavailable (0 V on all phases).', locationId: 'RM-SWG' }, ctx, 'GRID: supply healthy again, grid-loss alarm cleared');

@@ -1,6 +1,6 @@
 import { Edges, Html, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { Department } from '@/domain/types';
 import type { TwinEngine } from '@/engine/engine';
@@ -30,14 +30,18 @@ import {
   type Overlay,
 } from './layout3d';
 import { Beds, DeptPatch, Equipment, FloorPlan, PlanFinish } from './Interior';
+import Services, { yOfFactory } from './Services';
+import { SERVICES, activityOf, inService, liveCtx } from './services3d';
 import { LabelLayer, SLAB, reducedMotion, stop, useLabelPortal } from './sceneUtil';
 
-export type Selection = { kind: 'dept'; id: string } | { kind: 'asset'; id: string } | null;
-export type ViewMode = 'exterior' | 'xray' | 'interior';
+export type Selection = { kind: 'dept' | 'asset' | 'run'; id: string } | null;
+export type ViewMode = 'exterior' | 'xray' | 'interior' | 'services';
 /** Where the camera flies: an asset, a floor (or RF for the roof), or home when empty. */
 export interface FlySpec {
   asset?: string;
   floor?: string;
+  /** A place in plate units, for stops that are not at one machine. */
+  spot?: { x: number; z: number; level: number };
 }
 
 export interface SceneProps {
@@ -49,6 +53,8 @@ export interface SceneProps {
   visible: Record<string, boolean>;
   focus: string | null;
   markers: Record<string, boolean>;
+  /** Services drawn in the services view. */
+  services: Record<string, boolean>;
   labels: boolean;
   autoRotate: boolean;
   states: Map<string, DeptState>;
@@ -222,15 +228,21 @@ function Floor({ level, y, mode, dim, name }: { level: number; y: number; mode: 
   const D = HD * 2;
   return (
     <group>
-      <mesh position={[0, y + SLAB / 2, 0]} raycast={() => null} castShadow receiveShadow>
+      <mesh position={[0, y + SLAB / 2, 0]} raycast={() => null} castShadow={mode !== 'services'} receiveShadow>
         <boxGeometry args={[W + 0.1, SLAB, D + 0.1]} />
-        <meshStandardMaterial color={ext ? '#d3d8de' : inside ? '#3a4452' : '#1e2733'} roughness={0.8} transparent opacity={dim ? 0.1 : ext ? 1 : 0.9} depthWrite={!dim} />
+        <meshStandardMaterial
+          color={ext ? '#d3d8de' : inside ? '#3a4452' : '#1e2733'}
+          roughness={0.8}
+          transparent
+          opacity={dim ? 0.1 : ext ? 1 : mode === 'services' ? 0.22 : 0.9}
+          depthWrite={!dim && mode !== 'services'}
+        />
       </mesh>
       <mesh position={[0, y + SLAB + FACADE_H / 2, 0]} raycast={() => null}>
         <boxGeometry args={[W, FACADE_H, D]} />
         <meshStandardMaterial color="#5f86a6" metalness={0.55} roughness={0.08} transparent opacity={glassOpacity} depthWrite={false} side={THREE.DoubleSide} />
       </mesh>
-      {!inside && <Mullions y={y} opacity={frameOpacity} />}
+      {!inside && mode !== 'services' && <Mullions y={y} opacity={frameOpacity} />}
       {[
         [-HW, -HD],
         [HW, -HD],
@@ -303,7 +315,7 @@ function Blink({ position, color, period = 1.6, phase = 0, size = 0.05 }: { posi
   );
 }
 
-function Roof({ y, dim, cut, chillersRunning }: { y: number; dim: boolean; cut: boolean; chillersRunning: boolean[] }) {
+function Roof({ y, dim, cut, plant, towersRunning }: { y: number; dim: boolean; cut: boolean; plant: boolean; towersRunning: boolean[] }) {
   const sign = useTextTexture('MERIDIAN REFERRAL HOSPITAL', { w: 1024, h: 96, fg: '#f8fafc', font: '600 64px "Barlow Semi Condensed", Arial, sans-serif' });
   const cross = useTextTexture('+', { w: 128, h: 128, fg: '#ffffff', bg: '#d62839', font: 'bold 128px Arial, sans-serif' });
   const heli = useTextTexture('H', { w: 256, h: 256, fg: '#f8fafc', font: 'bold 190px Arial, sans-serif' });
@@ -313,7 +325,7 @@ function Roof({ y, dim, cut, chillersRunning }: { y: number; dim: boolean; cut: 
   const top = y + 0.12;
   return (
     <group>
-      <mesh position={[0, y + 0.06, 0]} raycast={() => null} receiveShadow castShadow>
+      <mesh position={[0, y + 0.06, 0]} raycast={() => null} receiveShadow castShadow={!dim}>
         <boxGeometry args={[W + 0.1, 0.12, D + 0.1]} />
         <meshStandardMaterial color="#3a424d" roughness={0.95} transparent opacity={o} />
       </mesh>
@@ -337,21 +349,22 @@ function Roof({ y, dim, cut, chillersRunning }: { y: number; dim: boolean; cut: 
         <meshStandardMaterial map={cross} emissive="#ffffff" emissiveMap={cross} emissiveIntensity={0.8} transparent opacity={o} toneMapped={false} />
       </mesh>
       {!dim && <Blink position={[0.4, top + 0.88, -0.65]} color="#ff2d2d" period={1.5} />}
-      {[2.4, 3.65].map((cx, i) => (
-        <group key={cx}>
-          <mesh position={[cx, top + 0.25, -1.5]} raycast={() => null} castShadow>
-            <boxGeometry args={[1.05, 0.5, 1.1]} />
-            <meshStandardMaterial color="#8d99a6" metalness={0.4} roughness={0.5} transparent opacity={o} />
-          </mesh>
-          {!dim &&
-            [
-              [-0.24, -1.75],
-              [0.24, -1.75],
-              [-0.24, -1.25],
-              [0.24, -1.25],
-            ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={chillersRunning[i]} />)}
-        </group>
-      ))}
+      {plant &&
+        [2.4, 3.65].map((cx, i) => (
+          <group key={cx}>
+            <mesh position={[cx, top + 0.25, -1.5]} raycast={() => null} castShadow>
+              <boxGeometry args={[1.05, 0.5, 1.1]} />
+              <meshStandardMaterial color="#8d99a6" metalness={0.4} roughness={0.5} transparent opacity={o} />
+            </mesh>
+            {!dim &&
+              [
+                [-0.24, -1.75],
+                [0.24, -1.75],
+                [-0.24, -1.25],
+                [0.24, -1.25],
+              ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={towersRunning[i]} />)}
+          </group>
+        ))}
       {[0, 1, 2].map((i) => (
         <mesh key={i} position={[2.2 + i * 0.85, top + 0.18, 1.6]} raycast={() => null} castShadow>
           <boxGeometry args={[0.7, 0.36, 1.1]} />
@@ -362,7 +375,7 @@ function Roof({ y, dim, cut, chillersRunning }: { y: number; dim: boolean; cut: 
         <boxGeometry args={[2.6, 0.16, 0.2]} />
         <meshStandardMaterial color="#b8c0c8" metalness={0.5} transparent opacity={o} />
       </mesh>
-      {!cut && (
+      {!cut && plant && (
         <mesh position={[-0.9, top + 0.35, 1.6]} raycast={() => null} castShadow>
           <cylinderGeometry args={[0.38, 0.38, 0.62, 28]} />
           <meshStandardMaterial color="#7aa7c7" roughness={0.4} metalness={0.2} transparent opacity={o} />
@@ -688,6 +701,30 @@ function Marker({
   );
 }
 
+/** Faint department outlines, so a pipe can be placed without hiding it. */
+function DeptOutlines({ floorId, y, labels }: { floorId: string; y: number; labels: boolean }) {
+  const portal = useLabelPortal();
+  return (
+    <>
+      {DEPARTMENTS.filter((d) => d.floorId === floorId && d.id !== 'PLT').map((d) => {
+        const [x, z] = toWorld(d.plate.x + d.plate.w / 2, d.plate.z + d.plate.d / 2);
+        return (
+          <mesh key={d.id} position={[x, y + SLAB + 0.004, z]} raycast={() => null}>
+            <boxGeometry args={[d.plate.w * S - 0.06, 0.004, d.plate.d * S - 0.06]} />
+            <meshStandardMaterial color="#5a6b80" transparent opacity={0.14} depthWrite={false} />
+            <Edges color="#6b7d93" />
+            {labels && (
+              <Html portal={portal} center position={[0, 0.02, (d.plate.d * S) / 2 - 0.35]} style={{ pointerEvents: 'none' }} zIndexRange={[5, 0]}>
+                <div className="whitespace-nowrap rounded bg-black/55 px-1 text-[10.5px] text-slate-200">{d.name}</div>
+              </Html>
+            )}
+          </mesh>
+        );
+      })}
+    </>
+  );
+}
+
 function LiftCar({ x, z, targetY, color, selected, onSelect }: { x: number; z: number; targetY: number; color: string; selected: boolean; onSelect: () => void }) {
   const ref = useRef<THREE.Mesh>(null);
   // Ease toward the simulated position so cars glide between 200 ms updates.
@@ -754,10 +791,12 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
   const xray = mode === 'xray';
   const inside = mode === 'interior';
   const ext = mode === 'exterior';
+  const svc = mode === 'services';
+  const ctx = useMemo(() => liveCtx(twin), [twin, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const roofFocus = focus === 'RF';
   // Exterior and X-ray dim the floors that are not focused; the interior view hides them for a clean plan.
   const dimFloor = (floorId: string) => !!focus && focus !== floorId && !(roofFocus && floorId === 'L4');
-  const hideFloor = (floorId: string) => inside && !!focus && focus !== floorId;
+  const hideFloor = (floorId: string) => (inside || svc) && !!focus && focus !== floorId;
   const lifts = getModel<LiftModel>(twin.subsystems, 'lifts').lifts;
   const hvac = getModel<HvacModel>(twin.subsystems, 'hvac').s;
   const groundY = floorY(0, exploded) - 0.002;
@@ -765,13 +804,20 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
   const roofTop = roofBase + 0.12;
   const yOfLevel = (level: number) => (level === ROOF_LEVEL ? roofTop : floorY(level, exploded));
   const roofShown = visible.L4 && (!inside || !focus || roofFocus);
+  const yOf = useMemo(() => yOfFactory(floorY, roofTop, exploded), [roofTop, exploded]);
+  const levelShown = useCallback((level: number) => (focus ? floorIdOf(level) === focus : level === ROOF_LEVEL ? visible.L4 : visible[floorIdOf(level)]), [focus, visible]);
   const isSel = (id: string) => selection?.kind === 'asset' && selection.id === id;
   const liftPos = (id: string) => lifts.find((l) => l.id === id)?.pos ?? 0;
   const liftCarY = (pos: number) => floorY(pos, exploded) + SLAB + 0.2;
 
+  const narrow = useThree((s) => s.size.width / s.size.height) < 1.1;
   const { key: flyKey, spec } = p.fly;
   const dest = useMemo<Dest>(() => {
-    const home = { pos: CAM_HOME.clone(), target: new THREE.Vector3(0, floorY(2, exploded), 0) };
+    // The services view shows the plant level too, so it looks from further away at the middle of all floors.
+    const centre = (floorY(-1, exploded) + yOfLevel(ROOF_LEVEL)) / 2;
+    const home = svc
+      ? { pos: new THREE.Vector3(9, centre + (exploded ? 7 : 5), exploded ? 18.5 : 13).multiplyScalar(narrow ? 1.35 : 1), target: new THREE.Vector3(0, centre - 0.2, 0) }
+      : { pos: CAM_HOME.clone(), target: new THREE.Vector3(0, floorY(2, exploded), 0) };
     if (spec.asset) {
       const pl = placementById.get(spec.asset);
       if (!pl) return home;
@@ -780,6 +826,11 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
       const y = isLift ? liftCarY(liftPos(pl.asset.id)) : yOfLevel(pl.level) + SLAB + 0.12;
       const target = new THREE.Vector3(x, y, z);
       return { target, pos: target.clone().add(new THREE.Vector3(1.5, 2.3, 2.7)) };
+    }
+    if (spec.spot) {
+      const [x, z] = toWorld(spec.spot.x, spec.spot.z);
+      const target = new THREE.Vector3(x, yOfLevel(spec.spot.level) + SLAB + 0.35, z);
+      return { target, pos: target.clone().add(new THREE.Vector3(1.9, 1.7, 3.6)) };
     }
     if (spec.floor) {
       const level = spec.floor === 'RF' ? ROOF_LEVEL : (FLOORS.find((f) => f.id === spec.floor)?.level ?? 0);
@@ -790,16 +841,16 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
     return home;
     // The destination is fixed when a flight starts, so it only depends on what the flight asks for.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flyKey, exploded]);
+  }, [flyKey, exploded, svc]);
 
   return (
     <>
       <SkyDome />
       <fog attach="fog" args={['#0b1424', 38, 95]} />
-      <hemisphereLight args={['#9fb6d6', '#1a2420', inside ? 0.85 : 0.55]} />
+      <hemisphereLight args={['#9fb6d6', '#1a2420', svc ? 1.5 : inside ? 0.85 : 0.55]} />
       <directionalLight
         position={[14, 22, 12]}
-        intensity={inside ? 1.5 : 1.25}
+        intensity={svc ? 2 : inside ? 1.5 : 1.25}
         color="#dfe8ff"
         castShadow
         shadow-mapSize={[2048, 2048]}
@@ -809,7 +860,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
         shadow-camera-bottom={-16}
         shadow-bias={-0.0005}
       />
-      <directionalLight position={[-10, 6, -8]} intensity={inside ? 0.5 : 0.3} color="#7aa2ff" />
+      <directionalLight position={[-10, 6, -8]} intensity={svc ? 1 : inside ? 0.5 : 0.3} color="#7aa2ff" />
       <OrbitControls
         ref={p.controls}
         makeDefault
@@ -822,7 +873,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
         autoRotateSpeed={0.6}
       />
       <CameraRig controls={p.controls} flyKey={flyKey} dest={dest} />
-      {!(inside && focus === 'B1') && <Site y={groundY} xray={!ext} />}
+      {!svc && !(inside && focus === 'B1') && <Site y={groundY} xray={!ext} />}
       {FLOORS.filter((f) => visible[f.id] && !hideFloor(f.id)).map((f) => {
         const y = floorY(f.level, exploded);
         const dim = !inside && dimFloor(f.id);
@@ -831,7 +882,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
         return (
           <group key={f.id}>
             <Floor level={f.level} y={y} mode={mode} dim={dim} name={f.name} />
-            {xray &&
+            {(xray || svc) &&
               f.id === 'B1' &&
               Object.keys(ROOM_PLATE)
                 .filter((r) => r !== 'RM-ROOF')
@@ -843,24 +894,26 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
                 {markers.beds && <Beds floorId={f.id} y={y} twin={twin} v={v} />}
               </>
             )}
-            {DEPARTMENTS.filter((d) => d.floorId === f.id && (inside || d.id !== 'PLT')).map((d) => {
-              const st = states.get(d.id)!;
-              const sel = selection?.kind === 'dept' && selection.id === d.id;
-              if (inside) {
-                const o = overlayColor(overlay, twin, d, st);
-                return <DeptPatch key={d.id} d={d} y={y} color={o.color} text={o.text} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
-              }
-              let look: Look;
-              if (xray) {
-                const o = overlayColor(overlay, twin, d, st);
-                look = { color: o.color, emissive: 0.1, pulse: st.status === 'critical' && overlay === 'status', text: o.text };
-              } else look = exteriorLook(twin, d, st);
-              return <DeptBox key={d.id} d={d} y={y} look={look} mode={mode} dim={dim} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
-            })}
+            {svc && <DeptOutlines floorId={f.id} y={y} labels={labels && (exploded || focus === f.id)} />}
+            {!svc &&
+              DEPARTMENTS.filter((d) => d.floorId === f.id && (inside || d.id !== 'PLT')).map((d) => {
+                const st = states.get(d.id)!;
+                const sel = selection?.kind === 'dept' && selection.id === d.id;
+                if (inside) {
+                  const o = overlayColor(overlay, twin, d, st);
+                  return <DeptPatch key={d.id} d={d} y={y} color={o.color} text={o.text} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
+                }
+                let look: Look;
+                if (xray) {
+                  const o = overlayColor(overlay, twin, d, st);
+                  look = { color: o.color, emissive: 0.1, pulse: st.status === 'critical' && overlay === 'status', text: o.text };
+                } else look = exteriorLook(twin, d, st);
+                return <DeptBox key={d.id} d={d} y={y} look={look} mode={mode} dim={dim} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
+              })}
           </group>
         );
       })}
-      {roofShown && <Roof y={roofBase} dim={(dimFloor('L4') && !inside) || xray || (inside && !roofFocus)} cut={inside} chillersRunning={hvac.chillers.map((c) => c.running)} />}
+      {roofShown && <Roof y={roofBase} dim={(dimFloor('L4') && !inside) || xray || svc || (inside && !roofFocus)} cut={inside} plant={!svc} towersRunning={hvac.towers.map((x) => x.running)} />}
       {xray && visible.L4 && <RoomBox id="RM-ROOF" y={roofTop - SLAB} dim={dimFloor('L4')} />}
       {inside &&
         PLACEMENTS.filter((pl) => markers[pl.asset.subsystem]).map((pl) => {
@@ -874,6 +927,36 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
               status={assetStatus(twin, pl.asset.id)}
               selected={isSel(pl.asset.id)}
               showLabel={labels && focus === fid}
+              act={activityOf(ctx, pl.asset.id)}
+              onSelect={() => onSelect({ kind: 'asset', id: pl.asset.id })}
+            />
+          );
+        })}
+      {svc && (
+        <Services
+          ctx={ctx}
+          twin={twin}
+          shown={p.services}
+          yOf={yOf}
+          visible={levelShown}
+          only={focus ? (focus === 'RF' ? ROOF_LEVEL : (FLOORS.find((f) => f.id === focus)?.level ?? null)) : null}
+          selected={selection?.kind === 'run' ? selection.id : null}
+          onSelect={(id) => onSelect({ kind: 'run', id })}
+        />
+      )}
+      {svc &&
+        PLACEMENTS.filter((pl) => pl.asset.subsystem !== 'lifts' || pl.asset.id === 'LGC-1').map((pl) => {
+          if (!levelShown(pl.level)) return null;
+          if (!isSel(pl.asset.id) && !SERVICES.some((s) => p.services[s.id] && inService(s.id, pl.asset.id, pl.asset.subsystem))) return null;
+          return (
+            <Equipment
+              key={pl.asset.id}
+              pl={pl}
+              y={yOfLevel(pl.level) - (pl.level === ROOF_LEVEL ? SLAB - 0.001 : 0)}
+              status={assetStatus(twin, pl.asset.id)}
+              selected={isSel(pl.asset.id)}
+              showLabel={labels && focus === floorIdOf(pl.level) && !pl.asset.id.startsWith('NC-')}
+              act={activityOf(ctx, pl.asset.id)}
               onSelect={() => onSelect({ kind: 'asset', id: pl.asset.id })}
             />
           );
@@ -901,7 +984,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
           );
         })}
       {!ext &&
-        markers.lifts &&
+        (svc ? p.services.lifts : markers.lifts) &&
         lifts.map((l, i) => {
           const spec = LIFTS[i];
           const [x, z] = toWorld(LIFT_X(i), CORE.z + CORE.d / 2);
@@ -909,11 +992,11 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
           const y0 = floorY(minL, exploded);
           const y1 = floorY(4, exploded) + SLAB + DEPT_H;
           const carFloor = floorIdOf(Math.round(l.pos));
-          if (inside && (hideFloor(carFloor) || !visible[carFloor])) return null;
-          const col = l.st === 'FAULT' ? C.critical : l.st === 'NO_POWER' ? C.warning : l.st === 'MAINTENANCE' ? C.unknown : '#e2e8f0';
+          if ((inside || svc) && (hideFloor(carFloor) || !visible[carFloor])) return null;
+          const col = l.st === 'FAULT' ? C.critical : l.st === 'NO_POWER' ? C.warning : l.st === 'MAINTENANCE' ? C.unknown : l.st === 'RECALL' ? C.generator : '#e2e8f0';
           return (
             <group key={l.id}>
-              {xray && (
+              {(xray || (svc && !focus)) && (
                 <mesh position={[x, (y0 + y1) / 2, z]} raycast={() => null}>
                   <boxGeometry args={[0.24, y1 - y0, 0.24]} />
                   <meshStandardMaterial color="#94a3b8" transparent opacity={0.12} depthWrite={false} />

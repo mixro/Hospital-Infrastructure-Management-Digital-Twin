@@ -28,6 +28,7 @@ export interface UpsSpec {
 export interface TransformerSpec {
   id: string;
   kva: number;
+  breakerNodeId: string;
 }
 
 export interface ElectricalConfig {
@@ -35,6 +36,9 @@ export interface ElectricalConfig {
   generators: GeneratorSpec[];
   upses: UpsSpec[];
   transformers: TransformerSpec[];
+  /** Breaker that joins the two switchboard sections, and the sections it joins. */
+  couplerNodeId: string;
+  sections: [string, string];
   atsIds: string[];
   gridNodeId: string;
   nominalV: number;
@@ -54,33 +58,50 @@ const N = (id: string, kind: ElecNode['kind'], name: string, x: number, y: numbe
 });
 
 const nodes: ElecNode[] = [
-  N('GRID', 'grid', 'National grid incomer', 150, 60, { nominalV: 11000 }),
-  N('Q-INC', 'breaker', 'Incomer breaker', 150, 122),
-  N('TX-1', 'transformer', 'Transformer TX-1', 150, 186),
-  N('MLVS', 'bus', 'Main LV switchboard', 270, 250, { layout: { x: 270, y: 250, w: 420 } }),
-  N('Q-NE', 'breaker', 'NE-DB feeder breaker', 110, 300),
-  N('NE-DB', 'bus', 'Non-essential board NE-DB', 175, 352, { layout: { x: 175, y: 352, w: 290 } }),
-  N('Q-ATS1N', 'breaker', 'ATS-1 normal feeder', 420, 300),
+  N('GRID', 'grid', 'National grid incomer', 220, 44, { nominalV: 11000 }),
+  N('Q-INC', 'breaker', '11 kV incomer breaker', 220, 104),
+  N('TX-1', 'transformer', 'Transformer TX-1', 70, 200),
+  N('TX-2', 'transformer', 'Transformer TX-2', 370, 200),
+  N('Q-T1', 'breaker', 'TX-1 low voltage breaker', 70, 262),
+  N('Q-T2', 'breaker', 'TX-2 low voltage breaker', 370, 262),
+  N('Q-BC', 'breaker', 'Bus coupler', 285, 316, { layout: { x: 285, y: 316, tie: ['MLVS-A', 'MLVS-B'] } }),
+  N('MLVS-A', 'bus', 'Main LV switchboard, section A', 135, 316, { layout: { x: 135, y: 316, w: 230 } }),
+  N('MLVS-B', 'bus', 'Main LV switchboard, section B', 435, 316, { layout: { x: 435, y: 316, w: 230 } }),
+  N('Q-NE', 'breaker', 'NE-DB feeder breaker', 135, 372),
+  N('NE-DB', 'bus', 'Non-essential board NE-DB', 175, 424, { layout: { x: 175, y: 424, w: 310 } }),
+  N('Q-ATS1N', 'breaker', 'ATS-1 normal feeder', 470, 372),
   N('GEN-1', 'generator', 'Generator GEN-1', 760, 60),
-  N('GEN-2', 'generator', 'Generator GEN-2', 900, 60),
-  N('Q-G1', 'breaker', 'GEN-1 breaker', 760, 122),
-  N('Q-G2', 'breaker', 'GEN-2 breaker', 900, 122),
-  N('GEN-BUS', 'bus', 'Generator bus', 830, 182, { layout: { x: 830, y: 182, w: 270, label: 'below' } }),
-  N('ATS-1', 'ats', 'ATS-1 essential', 600, 362),
-  N('ESS-DB', 'bus', 'Essential board ESS-DB', 810, 440, { layout: { x: 810, y: 440, w: 780 } }),
-  N('UPS-1', 'ups', 'UPS-1 (ICU, ED, NICU)', 880, 502),
-  N('UPS-2', 'ups', 'UPS-2 (theatres, IT)', 1100, 502),
-  N('CR-DB-1', 'bus', 'Critical board CR-DB-1', 880, 562, { layout: { x: 880, y: 562, w: 200 } }),
-  N('CR-DB-2', 'bus', 'Critical board CR-DB-2', 1100, 562, { layout: { x: 1100, y: 562, w: 200 } }),
+  N('GEN-2', 'generator', 'Generator GEN-2', 960, 60),
+  N('Q-G1', 'breaker', 'GEN-1 breaker', 760, 142),
+  N('Q-G2', 'breaker', 'GEN-2 breaker', 960, 142),
+  N('GEN-BUS', 'bus', 'Generator bus', 860, 212, { layout: { x: 860, y: 212, w: 330, label: 'below' } }),
+  N('ATS-1', 'ats', 'ATS-1 essential', 600, 440),
+  N('ESS-DB', 'bus', 'Essential board ESS-DB', 820, 520, { layout: { x: 820, y: 520, w: 800 } }),
+  N('UPS-1', 'ups', 'UPS-1 (ICU, ED, NICU)', 890, 584),
+  N('UPS-2', 'ups', 'UPS-2 (theatres, IT)', 1120, 584),
+  N('CR-DB-1', 'bus', 'Critical board CR-DB-1', 890, 648, { layout: { x: 890, y: 648, w: 210 } }),
+  N('CR-DB-2', 'bus', 'Critical board CR-DB-2', 1120, 648, { layout: { x: 1120, y: 648, w: 210 } }),
 ];
 
+/**
+ * Two transformers each feed one section of the main switchboard. The bus coupler joins the sections
+ * when only one transformer is available. It is written as a second, lower-priority feed to both sections.
+ */
 const links: ElecLink[] = [
   { id: 'l-grid', from: 'GRID', to: 'Q-INC' },
-  { id: 'l-inc', from: 'Q-INC', to: 'TX-1' },
-  { id: 'l-tx', from: 'TX-1', to: 'MLVS' },
-  { id: 'l-qne', from: 'MLVS', to: 'Q-NE' },
+  { id: 'l-inc1', from: 'Q-INC', to: 'TX-1' },
+  { id: 'l-inc2', from: 'Q-INC', to: 'TX-2' },
+  { id: 'l-tx1', from: 'TX-1', to: 'Q-T1' },
+  { id: 'l-tx2', from: 'TX-2', to: 'Q-T2' },
+  { id: 'l-qt1', from: 'Q-T1', to: 'MLVS-A' },
+  { id: 'l-qt2', from: 'Q-T2', to: 'MLVS-B' },
+  { id: 'l-bc1', from: 'Q-T1', to: 'Q-BC', role: 'backup' },
+  { id: 'l-bc2', from: 'Q-T2', to: 'Q-BC', role: 'backup' },
+  { id: 'l-bca', from: 'Q-BC', to: 'MLVS-A', role: 'backup' },
+  { id: 'l-bcb', from: 'Q-BC', to: 'MLVS-B', role: 'backup' },
+  { id: 'l-qne', from: 'MLVS-A', to: 'Q-NE' },
   { id: 'l-ne', from: 'Q-NE', to: 'NE-DB' },
-  { id: 'l-qatsn', from: 'MLVS', to: 'Q-ATS1N' },
+  { id: 'l-qatsn', from: 'MLVS-B', to: 'Q-ATS1N' },
   { id: 'l-atsn', from: 'Q-ATS1N', to: 'ATS-1', role: 'normal' },
   { id: 'l-g1', from: 'GEN-1', to: 'Q-G1' },
   { id: 'l-g2', from: 'GEN-2', to: 'Q-G2' },
@@ -131,6 +152,7 @@ const loads: Load[] = [
   L('LD-WRD-N', 'NE-DB', 'Ward general power', 160, 'normal', ['GMW', 'GSW', 'PAE', 'SPC', 'MAT']),
   L('LD-OPD-N', 'NE-DB', 'Outpatients', 90, 'normal', ['OPD']),
   L('LD-CHL-N', 'NE-DB', 'Comfort cooling chillers', 240, 'normal', ['PLT']),
+  L('LD-HWS-N', 'NE-DB', 'Hot water heaters', 180, 'normal', ['PLT']),
   L('LD-IMG-N', 'NE-DB', 'MRI & imaging (non-essential)', 110, 'normal', ['IMG']),
   L('LD-SUP-N', 'NE-DB', 'Kitchen & laundry', 85, 'normal', ['SUP']),
   L('LD-ADM-N', 'NE-DB', 'Administration offices', 60, 'normal', ['ADM']),
@@ -157,18 +179,25 @@ export const ELECTRICAL: ElectricalConfig = {
     { id: 'UPS-1', kva: 120, pf: 0.9, batteryKwh: 25 },
     { id: 'UPS-2', kva: 100, pf: 0.9, batteryKwh: 20 },
   ],
-  transformers: [{ id: 'TX-1', kva: 2000 }],
+  transformers: [
+    { id: 'TX-1', kva: 2000, breakerNodeId: 'Q-T1' },
+    { id: 'TX-2', kva: 2000, breakerNodeId: 'Q-T2' },
+  ],
+  couplerNodeId: 'Q-BC',
+  sections: ['MLVS-A', 'MLVS-B'],
   atsIds: ['ATS-1'],
   gridNodeId: 'GRID',
   nominalV: 400,
   nominalHz: 50,
-  sld: { w: 1260, h: 700 },
+  sld: { w: 1260, h: 780 },
 };
 
 export const ELECTRICAL_ASSETS: Asset[] = [
   { id: 'GRID', name: 'National grid incomer', subsystem: 'electrical', type: 'Utility incomer', category: 'Supply', locationId: 'RM-SWG', criticality: 5, dataSource: 'simulated', rating: { voltage: { value: 11, unit: 'kV' } }, manufacturer: 'Utility', notes: 'Incoming 11 kV feeder with protection and metering (illustrative).' },
   { id: 'TX-1', name: 'Transformer TX-1', subsystem: 'electrical', type: 'Transformer', category: 'Distribution', locationId: 'RM-SWG', criticality: 5, dataSource: 'simulated', rating: { apparent: { value: 2000, unit: 'kVA' } }, manufacturer: 'Synthetic Power Co.', model: 'ONAN 11/0.4 kV', serial: 'TX-24-0117', installed: '2016-03-14' },
-  { id: 'MLVS', name: 'Main LV switchboard', subsystem: 'electrical', type: 'Switchboard', category: 'Distribution', locationId: 'RM-SWG', criticality: 5, dataSource: 'simulated', rating: { current: { value: 3200, unit: 'A' } }, installed: '2016-03-14' },
+  { id: 'TX-2', name: 'Transformer TX-2', subsystem: 'electrical', type: 'Transformer', category: 'Distribution', locationId: 'RM-SWG', criticality: 5, dataSource: 'simulated', rating: { apparent: { value: 2000, unit: 'kVA' } }, manufacturer: 'Synthetic Power Co.', model: 'ONAN 11/0.4 kV', serial: 'TX-24-0118', installed: '2016-03-14' },
+  { id: 'MLVS-A', name: 'Main LV switchboard, section A', subsystem: 'electrical', type: 'Switchboard', category: 'Distribution', locationId: 'RM-SWG', criticality: 5, dataSource: 'simulated', rating: { current: { value: 3200, unit: 'A' } }, installed: '2016-03-14' },
+  { id: 'MLVS-B', name: 'Main LV switchboard, section B', subsystem: 'electrical', type: 'Switchboard', category: 'Distribution', locationId: 'RM-SWG', criticality: 5, dataSource: 'simulated', rating: { current: { value: 3200, unit: 'A' } }, installed: '2016-03-14' },
   { id: 'NE-DB', name: 'Non-essential board NE-DB', subsystem: 'electrical', type: 'Distribution board', category: 'Distribution', locationId: 'RM-SWG', criticality: 2, dataSource: 'simulated', rating: { current: { value: 2000, unit: 'A' } } },
   { id: 'GEN-1', name: 'Standby generator GEN-1', subsystem: 'electrical', type: 'Diesel generator set', category: 'Standby source', locationId: 'RM-GEN', criticality: 5, dataSource: 'simulated', rating: { apparent: { value: 500, unit: 'kVA' }, fuel: { value: 2000, unit: 'L' } }, manufacturer: 'Synthetic Gensets', model: 'SG-500', serial: 'SG5-19-0441', installed: '2019-07-02' },
   { id: 'GEN-2', name: 'Standby generator GEN-2', subsystem: 'electrical', type: 'Diesel generator set', category: 'Standby source', locationId: 'RM-GEN', criticality: 5, dataSource: 'simulated', rating: { apparent: { value: 500, unit: 'kVA' }, fuel: { value: 2000, unit: 'L' } }, manufacturer: 'Synthetic Gensets', model: 'SG-500', serial: 'SG5-19-0442', installed: '2019-07-02' },

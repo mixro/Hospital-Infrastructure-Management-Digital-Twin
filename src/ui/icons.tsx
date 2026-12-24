@@ -1,4 +1,4 @@
-import { ArrowUpDown, BedDouble, Bell, BellOff, CheckCheck, Cpu, Droplets, Flag, Flame, FlaskConical, Info, MousePointerClick, RefreshCw, Wind, Zap, type LucideIcon } from 'lucide-react';
+import { ArrowUpDown, BedDouble, Bell, BellOff, CheckCheck, Cpu, Droplets, Flag, Flame, FlaskConical, Info, Lightbulb, MousePointerClick, PlugZap, RefreshCw, ShieldCheck, Snowflake, Wind, Zap, type LucideIcon } from 'lucide-react';
 import type { EventKind, Subsystem } from '@/domain/types';
 
 export const SUBSYSTEM_ICON: Record<Subsystem | 'system', LucideIcon> = {
@@ -8,6 +8,10 @@ export const SUBSYSTEM_ICON: Record<Subsystem | 'system', LucideIcon> = {
   water: Droplets,
   lifts: ArrowUpDown,
   fire: Flame,
+  security: ShieldCheck,
+  cold: Snowflake,
+  lighting: Lightbulb,
+  energy: PlugZap,
   beds: BedDouble,
   system: Cpu,
 };
@@ -20,6 +24,10 @@ export const SUBSYSTEM_COLOR: Record<Subsystem | 'system', string> = {
   water: '#60a5fa',
   lifts: '#cbd5e1',
   fire: '#fb7185',
+  security: '#94b8d0',
+  cold: '#7dd3fc',
+  lighting: '#fde68a',
+  energy: '#86efac',
   beds: '#34d399',
   system: '#94a3b8',
 };
@@ -31,6 +39,10 @@ export const SUBSYSTEM_LABEL: Record<Subsystem | 'system', string> = {
   water: 'Water',
   lifts: 'Lifts',
   fire: 'Fire',
+  security: 'Security',
+  cold: 'Cold storage',
+  lighting: 'Lighting',
+  energy: 'Energy',
   beds: 'Beds',
   system: 'System',
 };
@@ -57,22 +69,3 @@ export const EVENT_ICON: Record<EventKind, LucideIcon> = {
   info: Info,
 };
 export { CheckCheck };
-
-import { Activity, Box, FileBarChart, Gauge, Settings, ShieldAlert, Wrench } from 'lucide-react';
-/** Module icon per route, used in page headers. */
-export const ROUTE_ICON: Record<string, LucideIcon> = {
-  '/': Gauge,
-  '/3d': Box,
-  '/beds': BedDouble,
-  '/electrical': Zap,
-  '/hvac': Wind,
-  '/medical-gas': FlaskConical,
-  '/water': Droplets,
-  '/lifts': ArrowUpDown,
-  '/fire': Flame,
-  '/simulation': Activity,
-  '/assets': Wrench,
-  '/alarms': ShieldAlert,
-  '/reports': FileBarChart,
-  '/admin': Settings,
-};

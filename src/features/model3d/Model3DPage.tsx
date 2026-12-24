@@ -1,4 +1,4 @@
-import { Building2, DoorOpen, Maximize2, Minimize2, Layers, LocateFixed, Orbit, RotateCcw, ScanEye, Search, Tag } from 'lucide-react';
+import { Building2, DoorOpen, Maximize2, Minimize2, Layers, LocateFixed, Orbit, RotateCcw, ScanEye, Search, Tag, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { WARDS, deptById, floorById } from '@/seed/hospital';
@@ -15,6 +15,8 @@ import { SubsystemIcon } from '@/ui/icons';
 import Building, { webglAvailable, type BuildingHandle, type Selection, type ViewMode } from './Building';
 import { BED_LEGEND } from './Interior';
 import { floorIdOfLevel, whereIs } from './floorPlan';
+import { SERVICES, serviceById, type ServiceId } from './services3d';
+import { FollowPanel, RunDetail, ServicePicker, type Picked } from './ServicesPanel';
 import { DEPARTMENTS, FLOORS, LEGEND, OVERLAYS, PLACEMENTS, SUBSYSTEM_MARKERS, assetStatus, departmentStates, deptOccupancy, overlayColor, placementById, type Overlay } from './layout3d';
 
 const EXTERIOR_LEGEND = [
@@ -24,6 +26,12 @@ const EXTERIOR_LEGEND = [
   { color: '#10151c', label: 'Dark: no supply' },
   { color: '#e5484d', label: 'Critical alarm (pulsing)' },
   { color: '#e0a526', label: 'Warning' },
+];
+const SERVICE_LEGEND = [
+  { color: '#4a5360', label: 'Dark: not flowing' },
+  { color: '#5b9dff', label: 'Blue cable: on generator' },
+  { color: '#e0a526', label: 'Needs attention' },
+  { color: '#e5484d', label: 'Failed' },
 ];
 const ALL_FLOORS = Object.fromEntries(FLOORS.map((f) => [f.id, true]));
 const MARKER_DEFAULTS: Record<string, boolean> = {
@@ -40,6 +48,7 @@ const MODES = [
   ['exterior', 'Exterior', Building2],
   ['xray', 'X-ray', ScanEye],
   ['interior', 'Inside', DoorOpen],
+  ['services', 'Services', Workflow],
 ] as const;
 
 /** The floor to show for an asset: lifts go to the floor their car is on now. */
@@ -57,13 +66,24 @@ function useSelection(): [Selection, (s: Selection) => void] {
   const [p, setP] = useSearchParams();
   const dept = p.get('dept');
   const asset = p.get('asset');
-  const sel: Selection = dept ? { kind: 'dept', id: dept } : asset ? { kind: 'asset', id: asset } : null;
+  const run = p.get('run');
+  const url: Selection = dept ? { kind: 'dept', id: dept } : asset ? { kind: 'asset', id: asset } : run ? { kind: 'run', id: run } : null;
+  // Kept here too, because the address is updated at low priority and the 3D view can hold it back on slow devices.
+  const key = url ? `${url.kind}:${url.id}` : '';
+  const [seen, setSeen] = useState(key);
+  const [sel, setLocal] = useState(url);
+  if (key !== seen) {
+    setSeen(key);
+    setLocal(url);
+  }
   return [
     sel,
     (s) => {
+      setLocal(s);
       const q = new URLSearchParams(p);
       q.delete('dept');
       q.delete('asset');
+      q.delete('run');
       if (s) q.set(s.kind, s.id);
       setP(q, { replace: true });
     },
@@ -74,8 +94,11 @@ export default function Model3DPage() {
   const { twin, v } = useTwin();
   const [sel, setSel] = useSelection();
   const [overlay, setOverlay] = useState<Overlay>('status');
-  const [mode, setMode] = useState<ViewMode>(() => (sel?.kind === 'asset' ? 'interior' : 'exterior'));
-  const [exploded, setExploded] = useState(false);
+  const [query] = useSearchParams();
+  const linked = query.get('system') as ServiceId | null;
+  const [mode, setMode] = useState<ViewMode>(() => (sel?.kind === 'run' || (linked && serviceById.has(linked)) ? 'services' : sel?.kind === 'asset' ? 'interior' : 'exterior'));
+  const [picked, setPicked] = useState<Picked>(() => ({ alone: true, on: { [linked && serviceById.has(linked) ? linked : 'cooling']: true } }));
+  const [exploded, setExploded] = useState(!!linked);
   const [autoRotate, setAutoRotate] = useState(false);
   const [labels, setLabels] = useState(true);
   const [visible, setVisible] = useState<Record<string, boolean>>(ALL_FLOORS);
@@ -96,16 +119,16 @@ export default function Model3DPage() {
   const select = (s: Selection) => {
     setSel(s);
   };
+  const inside = mode === 'interior';
+  const svc = mode === 'services';
   const changeMode = (m: ViewMode) => {
     setMode(m);
-    if (m === 'interior' && !focus && !exploded) {
-      setExploded(true);
-      building.current?.refly();
-    }
+    if ((m === 'interior' || m === 'services') && !focus) setExploded(true);
+    if ((m === 'interior' && !focus && !exploded) || (m === 'services') !== svc) building.current?.refly();
   };
   const changeFocus = (f: string | null) => {
     setFocus(f);
-    if (mode === 'interior') building.current?.flyTo(f ? { floor: f } : {});
+    if (inside || svc) building.current?.flyTo(f ? { floor: f } : {});
   };
   const toggleExploded = () => {
     setExploded((x) => !x);
@@ -118,7 +141,6 @@ export default function Model3DPage() {
     setFocus(floorOfAsset(twin, id));
     building.current?.flyTo({ asset: id });
   };
-  const inside = mode === 'interior';
   const wide = useLayout((s) => !!s.wide['/3d']);
   const setWide = useLayout((s) => s.setWide);
 
@@ -147,7 +169,7 @@ export default function Model3DPage() {
                   </button>
                 ))}
               </div>
-              {mode !== 'exterior' && (
+              {(inside || mode === 'xray') && (
                 <label className="flex items-center gap-1 text-[12.5px] text-mute">
                   Colour by
                   <select className="min-h-8 rounded-md border border-line bg-panel-2 px-1.5 text-[12.5px] text-ink" value={overlay} onChange={(e) => setOverlay(e.target.value as Overlay)}>
@@ -179,6 +201,7 @@ export default function Model3DPage() {
             </div>
           }
         >
+          {svc && <ServicePicker picked={picked} onChange={setPicked} />}
           <div className={`relative bg-[#0b1220] ${wide ? 'h-[calc(100dvh-11rem)] min-h-[420px] sm:min-h-[600px]' : 'h-[460px] sm:h-[600px]'}`}>
             {gl ? (
               <ErrorBoundary>
@@ -193,6 +216,7 @@ export default function Model3DPage() {
                   visible={visible}
                   focus={focus}
                   markers={markers}
+                  services={picked.on}
                   labels={labels}
                   states={states}
                   selection={sel}
@@ -204,14 +228,16 @@ export default function Model3DPage() {
                 3D needs WebGL, which this browser does not provide. Every department and its status is listed under “Floors & departments”.
               </div>
             )}
-            <div className={`pointer-events-none absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded bg-black/60 px-2 py-1 text-[11.5px] text-white ${inside ? 'hidden md:block' : ''}`}>
+            <div className={`pointer-events-none absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded bg-black/60 px-2 py-1 text-[11.5px] text-white ${inside || svc ? 'hidden md:block' : ''}`}>
               {mode === 'exterior'
                 ? 'Window lighting follows live power and alarms · click the building for a department'
-                : inside
-                  ? 'Cut-away plans · pick a floor, or find equipment in the side panel · click rooms or equipment'
-                  : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
+                : svc
+                  ? 'Stripes move the way the content flows · point at a pipe, duct or cable to read it'
+                  : inside
+                    ? 'Cut-away plans · pick a floor, or find equipment in the side panel · click rooms or equipment'
+                    : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
             </div>
-            {inside && (
+            {(inside || svc) && (
               <div className="absolute right-2 top-2 flex overflow-hidden rounded-md border border-white/15 bg-black/60 text-[12px] text-white" role="group" aria-label="Show floor">
                 {FLOOR_TABS.map((t) => (
                   <button
@@ -241,7 +267,7 @@ export default function Model3DPage() {
                     {l.label}
                   </span>
                 ))}
-              {(mode === 'exterior' ? EXTERIOR_LEGEND : LEGEND[overlay]).map((l) => (
+              {(mode === 'exterior' ? EXTERIOR_LEGEND : svc ? SERVICE_LEGEND : LEGEND[overlay]).map((l) => (
                 <span key={l.label} className="flex items-center gap-1">
                   <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: l.color }} />
                   {l.label}
@@ -250,7 +276,7 @@ export default function Model3DPage() {
             </div>
             <div className="absolute bottom-2 right-2 rounded bg-[#1b3f86] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">SIMULATED DATA</div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-3 py-2 text-[12.5px]">
+          <div className={`flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-3 py-2 text-[12.5px] ${svc ? 'hidden md:flex' : 'flex'}`}>
             <fieldset className="flex flex-wrap items-center gap-2">
               <legend className="sr-only">Visible floors</legend>
               <span className="text-mute">Floors</span>
@@ -280,7 +306,7 @@ export default function Model3DPage() {
               <button className="text-acc underline-offset-2 hover:underline" onClick={() => changeMode('interior')}>
                 Go inside to see rooms, beds and where every piece of equipment is
               </button>
-            ) : (
+            ) : svc ? null : (
               <fieldset className="flex flex-wrap items-center gap-2">
                 <legend className="sr-only">Equipment markers</legend>
                 <span className="text-mute">Equipment</span>
@@ -296,10 +322,28 @@ export default function Model3DPage() {
           </div>
         </Panel>
         <div className={wide ? 'grid grid-cols-1 items-start gap-3 lg:grid-cols-3' : 'space-y-3'}>
-          <EquipmentFinder twin={twin} selected={sel?.kind === 'asset' ? sel.id : null} onLocate={locate} />
-          <Panel storeKey="selection" title={sel?.kind === 'asset' ? 'Selected equipment' : 'Selected department'}>
+          {svc && (
+            <FollowPanel
+              twin={twin}
+              v={v}
+              system={SERVICES.find((s) => picked.on[s.id])?.id ?? 'cooling'}
+              onStop={(st) => {
+                setFocus(null);
+                if (st.asset) setSel({ kind: 'asset', id: st.asset });
+                building.current?.flyTo(st.asset ? { asset: st.asset } : { spot: st.spot });
+              }}
+              onSystem={(id) => setPicked({ alone: true, on: { [id]: true } })}
+              onEnd={() => building.current?.reset()}
+            />
+          )}
+          {!svc && <EquipmentFinder twin={twin} selected={sel?.kind === 'asset' ? sel.id : null} onLocate={locate} />}
+          <Panel storeKey="selection" title={sel?.kind === 'asset' ? 'Selected equipment' : sel?.kind === 'run' ? 'Selected pipe, duct or cable' : svc ? 'Selection' : 'Selected department'}>
             {!sel ? (
-              <Empty>Click a department block or an equipment marker. Selection is kept in the page address, so links from alarms land here.</Empty>
+              <Empty>
+                {svc ? 'Click a pipe, duct, cable or machine in the model.' : 'Click a department block or an equipment marker. Selection is kept in the page address, so links from alarms land here.'}
+              </Empty>
+            ) : sel.kind === 'run' ? (
+              <RunDetail twin={twin} v={v} id={sel.id} />
             ) : sel.kind === 'asset' ? (
               <div className="space-y-2">
                 <AssetDetail id={sel.id} compact />

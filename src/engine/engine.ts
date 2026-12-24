@@ -33,6 +33,7 @@ import { FaultSet, type TickCtx } from './context';
 import { ElectricalModel } from './electrical';
 import { departmentPower, registerElectricalPoints, writeElectrical, type DeptPower } from './electricalTelemetry';
 import { createRng, type Rng } from './rng';
+import { ControlBank } from './controls';
 import { Telemetry } from './telemetry';
 
 export const STAGES: { id: ScenarioStage; label: string; n: number }[] = [
@@ -57,7 +58,8 @@ export interface SubsystemSummary {
 /** A pluggable subsystem model (HVAC, water, lifts...). */
 export interface SubsystemModel {
   id: string;
-  register(tel: Telemetry): void;
+  /** Define telemetry points, and any setpoints, outputs and loops the subsystem's controllers hold. */
+  register(tel: Telemetry, ctl: ControlBank): void;
   reset(): void;
   step(ctx: TickCtx, twin: TwinEngine): void;
   summaries(twin: TwinEngine): SubsystemSummary[];
@@ -66,6 +68,8 @@ export interface SubsystemModel {
 export interface EngineOptions {
   seed: number;
   epochMs: number;
+  /** Site clock offset from UTC in minutes, used by time schedules and the daily weather (default 0). */
+  tzOffsetMin?: number;
   electrical: ElectricalConfig;
   wards: Ward[];
   departments: Department[];
@@ -102,10 +106,14 @@ export class TwinEngine {
   rng: Rng;
   readonly alarms = new AlarmBook();
   readonly tel = new Telemetry();
+  /** BMS control layer: setpoints, outputs, loops and schedules. */
+  readonly ctl = new ControlBank();
   readonly elec: ElectricalModel;
   readonly beds: BedModel;
   readonly departments: Department[];
   readonly subsystems: SubsystemModel[];
+  /** Asset register by id. */
+  readonly assets: ReadonlyMap<Id, Asset>;
   events: TwinEvent[] = [];
   runs: SimRun[] = [];
   rs: RunState | null = null;
@@ -129,15 +137,22 @@ export class TwinEngine {
     this.beds = new BedModel(opts.wards, opts.seed, opts.epochMs);
     this.departments = opts.departments;
     this.subsystems = opts.subsystems ?? [];
+    this.assets = new Map((opts.assets ?? []).map((a) => [a.id, a]));
     this.maint = new MaintenanceBook(opts.assets ?? [], opts.seed, opts.epochMs);
-    registerElectricalPoints(this.tel, opts.electrical);
-    for (const s of this.subsystems) s.register(this.tel);
+    registerElectricalPoints(this.tel, opts.electrical, this.ctl);
+    for (const s of this.subsystems) s.register(this.tel, this.ctl);
     this.log({ kind: 'info', severity: 'info', subsystem: 'system', text: `Digital twin started (simulated data, seed ${opts.seed})` });
     this.tick(0);
   }
 
   iso(t = this.t): string {
     return new Date(this.epochMs + t * 1000).toISOString();
+  }
+
+  /** Hour of day on the site clock, 0-24. */
+  hour(): number {
+    const m = this.epochMs / 60000 + this.t / 60 + (this.opts.tzOffsetMin ?? 0);
+    return (((m % 1440) + 1440) % 1440) / 60;
   }
 
   log(e: Omit<TwinEvent, 'id' | 't' | 'at' | 'runId'>) {
@@ -167,8 +182,8 @@ export class TwinEngine {
     this.t += dt;
     const ctx = this.ctx(dt);
     this.applyScript(ctx);
-    this.elec.step(ctx);
-    writeElectrical(this.elec, ctx);
+    this.elec.step(ctx, this.ctl);
+    writeElectrical(this.elec, ctx, this.ctl);
     for (const s of this.subsystems) s.step(ctx, this);
     this.beds.step(ctx);
     if (this.t - this.lastBedEval >= 2) {
@@ -239,6 +254,7 @@ export class TwinEngine {
       alarmsAtStart: this.alarms.raisedCount,
     };
     this.faults.set(this.rs.activeFaults);
+    this.alarms.muted = new Set(faults.filter((f) => f.quiet).map((f) => f.target));
     this.applySilence();
     // Low battery is a starting condition.
     for (const f of this.rs.activeFaults) {
@@ -247,7 +263,7 @@ export class TwinEngine {
         if (u) u.soc = 1;
       }
     }
-    this.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Simulation ${run.id} started by ${user}: ${sc.name} (${mode} mode)${faults.length ? `, faults: ${faults.map((f) => `${f.kind.replace(/_/g, ' ')} ${f.target}`).join('; ')}` : ''}` });
+    this.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `Simulation ${run.id} started by ${user}: ${sc.name} (${mode} mode)${faults.length && !sc.hidden ? `, faults: ${faults.map((f) => `${f.kind.replace(/_/g, ' ')} ${f.target}`).join('; ')}` : ''}` });
     if (sc.gridFailure) this.failGrid();
   }
 
@@ -300,7 +316,7 @@ export class TwinEngine {
       rs.activeFaults.push(...due);
       this.faults.set(rs.activeFaults);
       this.applySilence();
-      for (const f of due) ctx.log({ kind: 'info', severity: 'warning', subsystem: 'system', assetId: f.target, text: `Fault injected: ${f.kind.replace(/_/g, ' ')} on ${f.target}` });
+      if (!rs.scenario.hidden) for (const f of due) ctx.log({ kind: 'info', severity: 'warning', subsystem: 'system', assetId: f.target, text: `Fault injected: ${f.kind.replace(/_/g, ' ')} on ${f.target}` });
     }
     if (rs.stage === 'GEN_OPERATION' && this.mode === 'automatic' && !this.elec.s.grid) {
       const onGenSince = rs.run.stages.find((s) => s.stage === 'GEN_OPERATION')?.t ?? runT;
@@ -403,8 +419,10 @@ export class TwinEngine {
 
   private resetInfrastructure() {
     this.faults.set([]);
+    this.alarms.muted.clear();
     this.tel.silenced.clear();
     this.elec.reset();
+    this.ctl.reset();
     for (const s of this.subsystems) s.reset();
     // Close any open infrastructure alarms silently; history stays.
     for (const a of this.alarms.active()) {

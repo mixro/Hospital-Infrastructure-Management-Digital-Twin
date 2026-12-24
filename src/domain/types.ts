@@ -17,7 +17,7 @@ export type DataSource = 'simulated' | 'measured' | 'manual' | 'calculated';
 export type Quality = 'good' | 'uncertain' | 'bad' | 'stale';
 export type Severity = 'info' | 'warning' | 'critical';
 
-export type Subsystem = 'electrical' | 'hvac' | 'medical_gas' | 'water' | 'lifts' | 'fire' | 'beds';
+export type Subsystem = 'electrical' | 'hvac' | 'medical_gas' | 'water' | 'lifts' | 'fire' | 'security' | 'cold' | 'lighting' | 'energy' | 'beds';
 
 // ---------------------------------------------------------------------------
 // Organisational structure: Hospital → Site → Building → Floor → Department → Ward/Room
@@ -153,6 +153,9 @@ export interface Asset {
   plate?: { x: number; z: number };
 }
 
+/** AI/AO: analogue in/out. DI/DO: digital in/out. AV: value held in the controller, such as a setpoint. */
+export type IoKind = 'AI' | 'AO' | 'DI' | 'DO' | 'AV';
+
 export interface TelemetryPoint {
   id: Id; // `${assetId}.${key}`
   assetId: Id;
@@ -161,6 +164,10 @@ export interface TelemetryPoint {
   unit: string;
   decimals: number;
   limits?: { loLo?: number; lo?: number; hi?: number; hiHi?: number };
+  /** Controller input/output type for points that belong to a BMS controller. */
+  io?: IoKind;
+  /** Controller that owns the point, e.g. `DDC-AHU-THR`. */
+  controller?: Id;
   /** Seconds without an update before the value is treated as stale. */
   staleAfterS: number;
 }
@@ -194,15 +201,16 @@ export interface ElecNode {
   assetId?: Id;
   nominalV: number;
   /** Schematic layout on the single-line diagram (SVG units). */
-  layout?: { x: number; y: number; w?: number; label?: 'above' | 'below' };
+  /** `tie` marks a bus coupler, drawn between the two buses it joins. */
+  layout?: { x: number; y: number; w?: number; label?: 'above' | 'below'; tie?: [Id, Id] };
 }
 
 export interface ElecLink {
   id: Id;
   from: Id;
   to: Id;
-  /** For links entering an ATS: which input they are. */
-  role?: 'normal' | 'emergency';
+  /** For links entering an ATS: which input they are. `backup` feeds a bus only while its first feed is dead. */
+  role?: 'normal' | 'emergency' | 'backup';
 }
 
 export type LoadClass = 'critical_ups' | 'essential_gen' | 'normal' | 'sheddable';
@@ -300,13 +308,26 @@ export type FaultKind =
   | 'ahu_fan_fail'
   | 'chiller_trip'
   | 'filter_blocked'
+  | 'pump_fail'
+  | 'tower_fan_fail'
+  | 'valve_stuck'
+  | 'sensor_drift'
   | 'o2_vie_low'
   | 'gas_pipeline_leak'
+  | 'tx_trip'
+  | 'heater_fail'
   | 'water_main_loss'
   | 'water_leak'
   | 'lift_fault'
   | 'fire_alarm_drill'
-  | 'fire_device_fault';
+  | 'damper_stuck'
+  | 'fire_device_fault'
+  | 'door_open'
+  | 'door_forced'
+  | 'camera_fail'
+  | 'staff_short'
+  | 'fridge_fail'
+  | 'lamp_fail';
 
 export interface FaultInjection {
   kind: FaultKind;
@@ -314,6 +335,8 @@ export interface FaultInjection {
   target: Id;
   /** Simulation second after run start at which the fault takes effect (default 0). */
   atS?: number;
+  /** The alarms of this equipment are switched off, so the student has to read the plant itself. */
+  quiet?: boolean;
 }
 
 export interface SimParams {
@@ -362,6 +385,8 @@ export interface Scenario {
   /** Whether the scenario starts with a grid failure. */
   gridFailure: boolean;
   faults: FaultInjection[];
+  /** Used by fault-finding exercises: not listed, and the event log does not name the faults. */
+  hidden?: boolean;
   params?: Partial<{ [K in keyof SimParams]: Partial<SimParams[K]> | SimParams[K] }>;
   requires?: Permission;
 }
@@ -444,7 +469,8 @@ export type Permission =
   | 'config.edit'
   | 'user.manage'
   | 'audit.view'
-  | 'maintenance.edit';
+  | 'maintenance.edit'
+  | 'control.operate';
 
 export interface DemoUser {
   id: Id;

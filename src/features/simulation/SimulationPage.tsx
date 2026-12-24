@@ -26,8 +26,23 @@ const EXTRA_FAULTS: { kind: FaultKind; target: string; label: string }[] = [
   { kind: 'comms_loss', target: 'TX-1', label: 'TX-1 communication loss' },
   { kind: 'ahu_fan_fail', target: 'AHU-ICU', label: 'AHU-ICU supply fan fails' },
   { kind: 'filter_blocked', target: 'AHU-THR', label: 'AHU-THR filter blocking' },
+  { kind: 'pump_fail', target: 'CWP-1', label: 'Condenser water pump CWP-1 fails' },
+  { kind: 'tower_fan_fail', target: 'CT-1', label: 'Cooling tower CT-1 fan fails' },
+  { kind: 'valve_stuck', target: 'AHU-MAT', label: 'AHU-MAT cooling valve sticks' },
+  { kind: 'sensor_drift', target: 'AHU-WRD', label: 'AHU-WRD room sensor reads 3 °C low' },
+  { kind: 'tx_trip', target: 'TX-2', label: 'Transformer TX-2 trips' },
+  { kind: 'pump_fail', target: 'TP-1', label: 'Water transfer pump TP-1 fails' },
+  { kind: 'heater_fail', target: 'CAL-1', label: 'Hot water heater CAL-1 fails' },
   { kind: 'water_main_loss', target: 'WM-1', label: 'Municipal water supply lost' },
+  { kind: 'pump_fail', target: 'AC-1', label: 'Medical air compressor AC-1 fails' },
+  { kind: 'pump_fail', target: 'VP-1', label: 'Vacuum pump VP-1 fails' },
   { kind: 'lift_fault', target: 'LIFT-2', label: 'LIFT-2 stops on fault' },
+  { kind: 'damper_stuck', target: 'SD-L3', label: 'Smoke dampers on floor 3 stuck open' },
+  { kind: 'door_open', target: 'DOOR-MAT', label: 'Maternity door held open' },
+  { kind: 'camera_fail', target: 'CAM-1', label: 'Main entrance camera fails' },
+  { kind: 'fridge_fail', target: 'CS-PLS', label: 'Plasma freezer compressor fails' },
+  { kind: 'pump_fail', target: 'CRAC-1', label: 'IT room cooler CRAC-1 fails' },
+  { kind: 'lamp_fail', target: 'LTG-COR', label: 'Half of the corridor lamps fail' },
   { kind: 'fire_device_fault', target: 'FZ-L2', label: 'Detector faults in zone FZ-L2' },
 ];
 
@@ -123,7 +138,7 @@ export default function SimulationPage() {
           <div className="space-y-3">
             <Field label="Scenario">
               <select className={inputCls} value={scenarioId} onChange={(e) => setScenarioId(e.target.value)} disabled={active}>
-                {SCENARIOS.map((s) => (
+                {SCENARIOS.filter((s) => !s.hidden).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                     {s.requires === 'sim.run_restricted' ? ' (fault injection)' : ''}
