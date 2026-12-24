@@ -17,9 +17,13 @@ export const SUBSYSTEM_ROUTE: Record<Subsystem, string> = {
   water: '/water',
   lifts: '/lifts',
   fire: '/fire',
+  security: '/security',
+  cold: '/cold',
+  lighting: '/lighting',
+  energy: '/energy',
   beds: '/beds',
 };
-const SUBS: Subsystem[] = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'beds'];
+const SUBS: Subsystem[] = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'security', 'cold', 'lighting', 'energy', 'beds'];
 const PAGE = 25;
 
 function AlarmRow({ a }: { a: Alarm }) {

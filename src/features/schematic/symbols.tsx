@@ -118,7 +118,7 @@ export function Air({ x1, x2, y, h, temp, speed, vertical }: { x1: number; x2: n
   );
 }
 
-function ManualTag({ x, y }: { x: number; y: number }) {
+export function ManualTag({ x, y }: { x: number; y: number }) {
   return (
     <g>
       <title>In manual</title>

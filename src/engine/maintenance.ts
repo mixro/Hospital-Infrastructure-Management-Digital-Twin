@@ -19,6 +19,10 @@ export const TEAMS: Record<Subsystem, string> = {
   water: 'Plumbing team',
   lifts: 'Lift contractor',
   fire: 'Fire systems contractor',
+  security: 'Security and communications team',
+  cold: 'Refrigeration contractor',
+  lighting: 'Electrical team',
+  energy: 'Energy manager',
   beds: 'Estates helpdesk',
 };
 
@@ -40,6 +44,10 @@ const PM_TASKS: { match: RegExp; task: string; days: number }[] = [
   { match: /lift/i, task: 'Monthly lift service', days: 30 },
   { match: /fire panel/i, task: 'Quarterly fire panel service', days: 90 },
   { match: /detection zone/i, task: 'Quarterly detector & call-point test', days: 90 },
+  { match: /refrigerator|freezer/i, task: 'Six-monthly temperature mapping & probe calibration', days: 180 },
+  { match: /computer room/i, task: 'Quarterly cooler service', days: 90 },
+  { match: /access control panel|nurse call server/i, task: 'Annual system test & battery check', days: 365 },
+  { match: /central battery/i, task: 'Monthly emergency lighting test', days: 30 },
   { match: /fire pump/i, task: 'Weekly fire pump churn test', days: 7 },
 ];
 
@@ -49,6 +57,9 @@ const FAULTS: Partial<Record<Subsystem, string[]>> = {
   medical_gas: ['Area alarm panel fault', 'Compressor high temperature trip', 'Valve box seal leak'],
   water: ['Pump seal leak', 'Float switch fault', 'Pressure sensor drift'],
   lifts: ['Door not closing fully', 'Levelling error', 'Car call button fault'],
+  security: ['Door closer worn', 'Camera lens dirty', 'Call button not responding'],
+  cold: ['Door seal worn', 'Coil iced up', 'Probe out of calibration'],
+  lighting: ['Failed LED driver', 'Light sensor dirty', 'Occupancy sensor blocked'],
   fire: ['Detector dirty / pre-alarm', 'Sounder circuit fault', 'Call-point glass broken'],
 };
 

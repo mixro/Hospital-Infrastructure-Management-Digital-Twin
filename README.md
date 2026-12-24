@@ -110,7 +110,11 @@ src/
 | `/medical-gas` | Oxygen, nitrous oxide, medical air and vacuum plant (monitoring only), Lesson 4 |
 | `/lifts` | Shafts, doors, counterweights and landing calls with group control (monitoring only), Lesson 5 |
 | `/fire` | Smoke control section, sprinkler pumps, cause and effect table (monitoring only), Lesson 6 |
-| `/simulation` | Simulation Center: 28 scenarios, guided or automatic, extra fault injection |
+| `/security` | Nurse call board, controlled doors and cameras (monitoring only), Lesson 7 |
+| `/cold` | Blood, vaccine, medicine, plasma and food stores, IT server room cooling, Lesson 8 |
+| `/lighting` | Six lighting zones with daylight, occupancy, night and dusk control, emergency lighting, Lesson 9 |
+| `/energy` | Live energy flow by use, compared with a usual day, Lesson 10 |
+| `/simulation` | Simulation Center: 34 scenarios, guided or automatic, extra fault injection |
 | `/alarms` | Alarm list (filter, acknowledge, comment, CSV) and event history |
 | `/assets` | Asset register, work orders, preventive schedules, maintenance dashboard |
 | `/reports` | 12 reports with date range, CSV export and print layout |
@@ -186,8 +190,16 @@ explain why.
 - **Fire:** smoke by compartment, smoke dampers, stair fans, stopped air handling, lift recall and the fire pump.
   The cause and effect table shows which action is proven and which one failed. Every alarm is labelled as a drill.
 
-**Next:** missing systems (security, nurse call, cold storage, lighting, energy); services in the 3D model;
-fault finding exercises, quizzes and an instructor view.
+**Done: security, cold storage, lighting and energy**
+
+- **Security and nurse call:** eight badge doors that unlock in a fire (the maternity door after a delay), drawn
+  camera pictures, and calls from all wards with waiting times. Monitoring only.
+- **Cold storage and IT room:** air and product temperature for five stores with doors, defrost and compressor
+  control; a server room with duty and standby coolers.
+- **Lighting:** lamps follow daylight, people, the clock or dusk. An emergency battery lights the exits.
+- **Energy:** power by use from the models, so waste in one system shows on the meter and on the switchboard.
+
+**Next:** services in the 3D model; fault finding exercises, quizzes and an instructor view.
 
 ## Grid-failure simulation stages
 

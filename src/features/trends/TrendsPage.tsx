@@ -23,6 +23,9 @@ const SETS: { name: string; points: string[] }[] = [
   { name: 'Water storage', points: ['TK-1.level', 'TK-2.level', 'WM-1.flow', 'WZ-L4.pressure'] },
   { name: 'Gas pressures', points: ['MGZ-ICU.o2', 'MGZ-THR.air', 'MGZ-THR.sa7', 'MGZ-THR.n2o'] },
   { name: 'Gas plant', points: ['MA-1.receiver', 'FP-J.pressure'] },
+  { name: 'Blood fridge', points: ['CS-BLD.air', 'CS-BLD.product', 'CS-BLD.sp'] },
+  { name: 'IT server room', points: ['ITR-1.temp', 'ITR-1.rack', 'ITR-1.temp_sp', 'ITR-1.valve'] },
+  { name: 'Energy by use', points: ['EMS-1.cooling', 'EMS-1.air', 'EMS-1.hot', 'EMS-1.light', 'EMS-1.medical'] },
   { name: 'Lift waiting time', points: ['LGC-1.avg_wait'] },
 ];
 

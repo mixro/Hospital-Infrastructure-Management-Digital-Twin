@@ -284,6 +284,9 @@ export const SUBSYSTEM_MARKERS: { id: Subsystem; label: string; color: string }[
   { id: 'medical_gas', label: 'Medical gas', color: '#a78bfa' },
   { id: 'water', label: 'Water', color: '#60a5fa' },
   { id: 'fire', label: 'Fire', color: '#fb7185' },
+  { id: 'security', label: 'Security & nurse call', color: '#94b8d0' },
+  { id: 'cold', label: 'Cold storage & IT', color: '#7dd3fc' },
+  { id: 'lighting', label: 'Lighting', color: '#fde68a' },
 ];
 
 export { DEPARTMENTS, FLOORS, ROOMS };

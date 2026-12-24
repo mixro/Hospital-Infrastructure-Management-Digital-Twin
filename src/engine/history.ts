@@ -31,7 +31,7 @@ export interface DayRow {
 }
 
 export const HISTORY_DAYS = 90;
-export const AVAIL_SUBSYSTEMS = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire'] as const;
+export const AVAIL_SUBSYSTEMS = ['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'security', 'cold', 'lighting', 'energy'] as const;
 
 /** Notable synthetic events, days before today, so the history has some shape. */
 const EVENTS: { daysAgo: number; kind: 'grid' | 'chiller' | 'water' | 'lift'; text: string }[] = [
@@ -104,6 +104,10 @@ export function buildHistory(opts: { seed: number; epochMs: number; wards: Ward[
         water: avail(99.8, ev?.kind === 'water', 1.5),
         lifts: avail(97.5, ev?.kind === 'lift', 11),
         fire: avail(99.9, false, 0),
+        security: avail(99.7, false, 0),
+        cold: avail(99.8, false, 0),
+        lighting: avail(99.9, false, 0),
+        energy: avail(99.9, false, 0),
       },
       event: ev?.text,
     });

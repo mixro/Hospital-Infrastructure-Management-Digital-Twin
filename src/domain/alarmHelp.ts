@@ -79,6 +79,27 @@ export const ALARM_HELP: Record<string, AlarmHelp> = {
   ISOLATION: h('Detectors were switched off for work in the area.', 'Confirm a permit is open.', 'Restore them the same day.'),
   PANEL_ON_BATT: h('The fire panel has lost mains and runs on its battery.', 'Restore its supply before the battery runs out.'),
   FP_NO_POWER: h('The fire pump cannot start because it has no supply.', 'Treat as urgent: sprinklers rely on it.'),
+  // Security and nurse call
+  DOOR_HELD: h('A controlled door has been open too long, so anybody can walk in.', 'Look at the camera of that door.', 'Send somebody to close it, and find out why it was held open.'),
+  DOOR_FORCED: h('A door opened without an accepted badge.', 'Look at the camera first.', 'Call security. Do not go alone.'),
+  DOORS_RELEASED: h('The fire alarm unlocked the doors so that people can leave.', 'Check that every door reports released.', 'Watch areas with medicines and babies until the locks return.'),
+  CAMERA_LOST: h('The recorder receives no picture from a camera.', 'Check whether other cameras on the same network switch are lost.', 'Treat it as urgent if the door beside it also has an alarm.'),
+  CALL_WAIT: h('A patient has waited longer than the hospital allows.', 'Call the ward and ask whether help is needed.', 'Look at the trend: is this one call, or a ward with too few staff?'),
+  CALL_EMERGENCY: h('Nobody has reached an emergency call.', 'Call the ward and the emergency team at once.'),
+  // Cold storage and IT room
+  COLD_WARMED: h('The contents are above their safe temperature.', 'Mark the contents "do not use" and keep them cold.', 'Ask the laboratory or pharmacy to decide. Never decide alone.', 'Print the temperature record.'),
+  COLD_FROZEN: h('The contents are below their safe temperature. Frozen vaccines and blood are destroyed.', 'Mark the contents "do not use".', 'Check the setpoint and look for a compressor in manual.'),
+  COLD_AIR: h('The air is outside the range, but the contents are still safe. This is your time to act.', 'Check the door and the compressor.', 'Prepare to move the contents to another store.'),
+  COMP_FAIL: h('The compressor is told to run but does not.', 'Check its supply and its overload switch.', 'Move the contents if it cannot be repaired soon.'),
+  FRIDGE_DOOR: h('A fridge door has been left open.', 'Close it and check the seal.', 'Watch the contents until the air is cold again.'),
+  ITC_HOT: h('The server room is too warm. Servers will switch off to protect themselves.', 'Check that a cooler runs and that its valve is open.', 'Open doors and use portable coolers if both have failed.'),
+  // Lighting and energy
+  LIGHT_LOW: h('An area is too dark to work or walk safely.', 'Check the supply and look for lamps in manual.', 'Give staff portable lights while you search.'),
+  LAMP_FAIL: h('The zone uses less power than its lamps should, so some have failed.', 'Walk through the zone and count the dark lamps.', 'Failed lamps in a row suggest a failed circuit.'),
+  EMERGENCY_LIGHT: h('Exit lights are running from the battery.', 'Find out whether it is a test or a real loss of supply.', 'Check how long the battery will last.'),
+  EMERGENCY_BATT: h('The emergency lighting battery is running down.', 'Restore the normal lighting first.', 'Prepare to evacuate dark areas before it is empty.'),
+  DEMAND_HIGH: h('The hospital uses more power than agreed with the utility, which costs extra.', 'See which use has grown on the energy page.', 'Delay loads that can wait, such as laundry.'),
+  ENERGY_WASTE: h('A system uses clearly more than it usually does at this hour.', 'Compare each use with its usual value.', 'Look for outputs in manual, changed schedules and changed setpoints.'),
   // Beds
   CAP_WARN: h('A ward is nearly full.', 'Check beds awaiting cleaning.'),
   CAP_CRIT: h('A ward has no spare beds.', 'Agree where the next patient goes.'),

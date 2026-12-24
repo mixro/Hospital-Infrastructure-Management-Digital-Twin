@@ -87,7 +87,7 @@ function SystemTiles({ active }: { active: Alarm[] }) {
   }, [twin, v]);
   return (
     <Panel title="Systems" right="reading and last 30 minutes">
-      <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+      <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 xl:grid-cols-5">
         {SYSTEM_TILES.map((s) => {
           const st = worst(sums.filter((x) => x.route === s.route).map((x) => x.status));
           const tone = statusTone[st];

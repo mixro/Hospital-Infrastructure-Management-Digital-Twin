@@ -17,7 +17,7 @@ export type DataSource = 'simulated' | 'measured' | 'manual' | 'calculated';
 export type Quality = 'good' | 'uncertain' | 'bad' | 'stale';
 export type Severity = 'info' | 'warning' | 'critical';
 
-export type Subsystem = 'electrical' | 'hvac' | 'medical_gas' | 'water' | 'lifts' | 'fire' | 'beds';
+export type Subsystem = 'electrical' | 'hvac' | 'medical_gas' | 'water' | 'lifts' | 'fire' | 'security' | 'cold' | 'lighting' | 'energy' | 'beds';
 
 // ---------------------------------------------------------------------------
 // Organisational structure: Hospital → Site → Building → Floor → Department → Ward/Room
@@ -321,7 +321,13 @@ export type FaultKind =
   | 'lift_fault'
   | 'fire_alarm_drill'
   | 'damper_stuck'
-  | 'fire_device_fault';
+  | 'fire_device_fault'
+  | 'door_open'
+  | 'door_forced'
+  | 'camera_fail'
+  | 'staff_short'
+  | 'fridge_fail'
+  | 'lamp_fail';
 
 export interface FaultInjection {
   kind: FaultKind;

@@ -1,4 +1,4 @@
-import { Activity, ArrowUpDown, BedDouble, Box, Droplets, FileBarChart, Flame, FlaskConical, Gauge, LineChart, Settings, ShieldAlert, Wind, Wrench, Zap, type LucideIcon } from 'lucide-react';
+import { Activity, ArrowUpDown, BedDouble, Box, Droplets, FileBarChart, Flame, FlaskConical, Gauge, Lightbulb, LineChart, PlugZap, Settings, ShieldAlert, ShieldCheck, Snowflake, Wind, Wrench, Zap, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -27,6 +27,10 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { to: '/medical-gas', label: 'Medical gas', short: 'Med gas', icon: FlaskConical },
       { to: '/lifts', label: 'Lifts', short: 'Lifts', icon: ArrowUpDown },
       { to: '/fire', label: 'Fire & safety', short: 'Fire', icon: Flame },
+      { to: '/security', label: 'Security & nurse call', short: 'Security', icon: ShieldCheck },
+      { to: '/cold', label: 'Cold storage & IT room', short: 'Cold', icon: Snowflake },
+      { to: '/lighting', label: 'Lighting', short: 'Lighting', icon: Lightbulb },
+      { to: '/energy', label: 'Energy', short: 'Energy', icon: PlugZap },
     ],
   },
   {

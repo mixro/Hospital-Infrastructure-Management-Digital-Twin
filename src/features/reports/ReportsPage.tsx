@@ -293,7 +293,7 @@ const REPORTS: Report[] = [
       const live = twin.alarms.list;
       const acked = live.filter((a) => a.ackAt);
       const ackMin = acked.length ? avg(acked.map((a) => (Date.parse(a.ackAt!) - Date.parse(a.firstAt)) / 60000)) : null;
-      const bySub = (['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'beds'] as Subsystem[]).map((s) => ({ name: humanState(s), n: live.filter((a) => a.subsystem === s).length }));
+      const bySub = (['electrical', 'hvac', 'medical_gas', 'water', 'lifts', 'fire', 'security', 'cold', 'lighting', 'energy', 'beds'] as Subsystem[]).map((s) => ({ name: humanState(s), n: live.filter((a) => a.subsystem === s).length }));
       return {
         kpis: [
           { label: 'Alarms (history)', value: sum(days.map((d) => d.alarms.critical + d.alarms.warning + d.alarms.info)), sub: `${sum(days.map((d) => d.alarms.critical))} critical` },

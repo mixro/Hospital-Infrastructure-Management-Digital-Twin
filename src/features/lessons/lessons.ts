@@ -1,8 +1,12 @@
 import type { TwinEngine } from '@/engine/engine';
+import type { ColdModel } from '@/engine/subsystems/cold';
+import type { EnergyModel } from '@/engine/subsystems/energy';
 import type { FireModel } from '@/engine/subsystems/fire';
 import type { GasModel } from '@/engine/subsystems/gas';
 import type { HvacModel } from '@/engine/subsystems/hvac';
 import type { LiftModel } from '@/engine/subsystems/lifts';
+import type { LightingModel } from '@/engine/subsystems/lighting';
+import type { SecurityModel } from '@/engine/subsystems/security';
 import { getModel } from '@/engine/subsystems';
 import type { Command } from '@/source/TwinSource';
 
@@ -34,6 +38,10 @@ const ahu = (t: TwinEngine) => getModel<HvacModel>(t.subsystems, 'hvac').s.ahus.
 const room = (t: TwinEngine) => `Theatre is ${ahu(t).roomSensorC.toFixed(1)} °C, cooling valve ${Math.round(ahu(t).clgPct)}% open`;
 const gas = (t: TwinEngine) => getModel<GasModel>(t.subsystems, 'medical_gas').s;
 const lifts = (t: TwinEngine) => getModel<LiftModel>(t.subsystems, 'lifts');
+const sec = (t: TwinEngine) => getModel<SecurityModel>(t.subsystems, 'security');
+const cold = (t: TwinEngine) => getModel<ColdModel>(t.subsystems, 'cold');
+const light = (t: TwinEngine) => getModel<LightingModel>(t.subsystems, 'lighting');
+const energy = (t: TwinEngine) => getModel<EnergyModel>(t.subsystems, 'energy');
 const fire = (t: TwinEngine) => getModel<FireModel>(t.subsystems, 'fire');
 
 export const LESSONS: Lesson[] = [
@@ -367,6 +375,194 @@ export const LESSONS: Lesson[] = [
       {
         title: 'What you learned',
         body: 'A fire alarm is one cause with many effects across ventilation, lifts and water. Each effect needs its own proof. The fire panel does the work alone, and the BMS shows the result.',
+      },
+    ],
+  },
+  {
+    id: 'nurse-call',
+    title: 'Lesson 7: When a patient calls',
+    goal: 'Read a nurse call board, spot a ward that needs help, and see how security and fire safety work together.',
+    route: '/security',
+    asset: 'NCS-1',
+    point: 'NCS-1.answer',
+    steps: [
+      {
+        title: 'Read the board',
+        body: 'Each box is a ward. A coloured card is a patient who called. Blue is a normal call, amber means that staff ask for help, and red is an emergency. A tick means that a nurse is at the bed.',
+      },
+      {
+        title: 'A ward without enough staff',
+        body: 'The server does not only ring. It also measures how long each patient waits, so managers can see where staff are missing.',
+        task: 'Start the fault, set the speed to ×5 or faster, and wait for the first alarm about a long wait.',
+        act: { label: 'Start the fault', cmd: { type: 'startRun', scenarioId: 'ward-short-staffed', mode: 'automatic' } },
+        done: (t) => t.alarms.isOpen('CALL_WAIT', 'NC-MED-A') || t.alarms.isOpen('CALL_EMERGENCY', 'NC-MED-A'),
+        live: (t) => `Medical ward A: ${sec(t).waiting('MED-A').length} waiting, longest ${Math.round(t.tel.num('NC-MED-A.longest'))} s`,
+      },
+      {
+        title: 'What the BMS can and cannot do',
+        body: 'The BMS cannot help the patient. It can show the problem to the right person early, and keep a record. That record is often the reason why a ward gets more staff.',
+        task: 'End the fault.',
+        act: { label: 'End the fault', cmd: { type: 'reset' } },
+        done: (t) => sec(t).waiting('MED-A').length < 3,
+      },
+      {
+        title: 'Doors that must open',
+        body: 'Open the Doors view. Locks protect medicines and babies, but in a fire nobody may be locked in. The fire panel therefore releases the locks.',
+        task: 'Start a fire drill and wait until every door is released.',
+        act: { label: 'Start the fire drill', cmd: { type: 'startRun', scenarioId: 'fire-drill', mode: 'automatic' } },
+        done: (t) => sec(t).doors.every((d) => d.st === 'RELEASED'),
+        live: (t) => `${sec(t).doors.filter((d) => d.st === 'RELEASED').length} of 8 released`,
+      },
+      {
+        title: 'Why one door waited',
+        body: 'The maternity door opened about 15 seconds later than the others. The delay gives staff time to look, because a false alarm can be used to steal a baby. Safety and security often pull in different directions, and engineers must agree the balance.',
+        task: 'End the drill.',
+        act: { label: 'End the drill', cmd: { type: 'reset' } },
+        done: (t) => !sec(t).released,
+      },
+      {
+        title: 'What you learned',
+        body: 'Different systems share one building. The nurse call measures care, the locks protect people, and the fire panel is always stronger than the locks. The BMS brings their alarms to one screen.',
+      },
+    ],
+  },
+  {
+    id: 'cold-chain',
+    title: 'Lesson 8: Keep the blood cold',
+    goal: 'Learn why a fridge has two temperatures, and decide what to do when one fails.',
+    route: '/cold',
+    asset: 'CS-BLD',
+    point: 'CS-BLD.product',
+    steps: [
+      {
+        title: 'Two temperatures',
+        body: 'The blue pointer shows the air and the dark pointer shows the contents. Air changes in seconds when the door opens. The blood changes slowly, because it is heavy. Only the contents tell you whether the blood is safe.',
+      },
+      {
+        title: 'Watch the compressor',
+        body: 'It starts when the air is 1 degree above the setpoint and stops 1 degree below. This gap stops it from starting too often, which would wear it out.',
+        task: 'Set the speed to ×5 or faster and wait until the blood fridge compressor has started three times.',
+        done: (t) => cold(t).fridges[0].starts >= 3,
+        live: (t) => `Air ${t.tel.num('CS-BLD.air').toFixed(1)} °C, contents ${t.tel.num('CS-BLD.product').toFixed(1)} °C`,
+      },
+      {
+        title: 'The compressor fails',
+        body: 'It is told to run, but it does not. The air warms first.',
+        task: 'Start the fault and wait for the first alarm.',
+        act: { label: 'Start the fault', cmd: { type: 'startRun', scenarioId: 'blood-fridge-fail', mode: 'automatic' } },
+        done: (t) => t.alarms.isOpen('COMP_FAIL', 'CS-BLD') || t.alarms.isOpen('COLD_AIR', 'CS-BLD'),
+        live: (t) => `Air ${t.tel.num('CS-BLD.air').toFixed(1)} °C, contents ${t.tel.num('CS-BLD.product').toFixed(1)} °C`,
+      },
+      {
+        title: 'How much time do you have?',
+        body: 'Look at the trend of the contents. The blood is still below 6 °C, so it is still safe. This is the time to move it to another fridge. Follow the line and guess when it will reach 6 °C.',
+        task: 'Wait until the contents pass 6 °C.',
+        done: (t) => t.tel.num('CS-BLD.product') > 6,
+        live: (t) => `Contents ${t.tel.num('CS-BLD.product').toFixed(1)} °C`,
+      },
+      {
+        title: 'Too late',
+        body: 'Now the alarm is critical and the blood must not be used. The first alarm was the useful one. An alarm is only worth something if somebody acts while there is still time.',
+        task: 'End the fault.',
+        act: { label: 'End the fault', cmd: { type: 'reset' } },
+        done: (t) => t.tel.num('CS-BLD.product') < 6,
+      },
+      {
+        title: 'What you learned',
+        body: 'Measure what matters, which is the product and not the air. Early warnings give time to act, and records prove that a medicine was always kept safe. To go further, open the IT server room view and stop both coolers.',
+      },
+    ],
+  },
+  {
+    id: 'daylight',
+    title: 'Lesson 9: Light only where it is needed',
+    goal: 'See how lamps follow daylight and people, find the waste, and test the emergency lights.',
+    route: '/lighting',
+    asset: 'LTG-WRD',
+    point: 'LTG-WRD.level',
+    steps: [
+      {
+        title: 'Six zones, five ideas',
+        body: 'Read the line under each room. Some zones follow daylight, one follows people and opening hours, corridors dim at night, and outdoor lamps wait for darkness. Theatres are never switched by the BMS, because a surgeon must never lose light.',
+      },
+      {
+        title: 'Daylight saves energy',
+        body: 'The ward needs 300 lux on the beds. A sensor measures daylight and lamps together, and the controller adds only what is missing.',
+        task: 'Set the ward light level to 200 lux and wait until the lamps dim.',
+        done: (t) => t.ctl.sp('LTG-WRD.sp') <= 200 && light(t).zones[0].lux < 280,
+        live: (t) => `Lamps ${Math.round(light(t).zones[0].level)}%, light ${Math.round(light(t).zones[0].lux)} lux`,
+      },
+      {
+        title: 'Leave a light on',
+        body: 'Somebody switched the outdoor lamps to manual for a repair and forgot them.',
+        task: 'Select "Outside and car park" and set its lamps to Manual, 100%.',
+        done: (t) => t.ctl.out('LTG-EXT.level').mode === 'manual' && t.ctl.out('LTG-EXT.level').manual >= 95,
+        live: (t) => `All lighting ${light(t).kw.toFixed(0)} kW`,
+      },
+      {
+        title: 'What it costs',
+        body: 'Those lamps use 12 kW, day and night. In one year, burning by day alone wastes about 50,000 kWh. The BMS shows a violet M on every output in manual, so that somebody finds it.',
+        task: 'Set the lamps back to Auto, and the ward back to 300 lux.',
+        done: (t) => t.ctl.out('LTG-EXT.level').mode === 'auto' && t.ctl.sp('LTG-WRD.sp') === 300,
+      },
+      {
+        title: 'Test the emergency lights',
+        body: 'When the supply fails, exit lights run from a battery so that people can leave. A battery that is never tested may be dead when it is needed.',
+        task: 'Select the emergency lighting battery and set the test to On.',
+        done: (t) => light(t).emergency.testing && light(t).emergency.on,
+        live: (t) => `Battery ${Math.round(light(t).emergency.batteryPct)}%`,
+      },
+      {
+        title: 'End the test',
+        body: 'In real buildings a short test is done every month and a full test every year. The results are kept for the fire authority.',
+        task: 'Set the test back to Auto.',
+        done: (t) => t.ctl.out('ELB-1.test').mode === 'auto',
+      },
+      {
+        title: 'What you learned',
+        body: 'Good lighting control gives enough light, never too much, and only where people are. To go further, run a grid failure in the Simulation Center and watch which rooms go dark.',
+      },
+    ],
+  },
+  {
+    id: 'energy-hunt',
+    title: 'Lesson 10: Hunt the wasted energy',
+    goal: 'Use the energy meters to find something that was left on, and see what it costs.',
+    route: '/energy',
+    asset: 'EMS-1',
+    point: 'EMS-1.total',
+    steps: [
+      {
+        title: 'Read the picture',
+        body: 'Electricity enters on the left and leaves as useful work on the right. The thickness shows the power. Find the three thickest bands. Small savings there are worth more than large savings in a thin one.',
+      },
+      {
+        title: 'Compare with a usual day',
+        body: 'A number alone says little. Is 160 kW for air handling a lot? The comparison table below the picture shows what is usual for this hour and this weather.',
+      },
+      {
+        title: 'Create some waste',
+        body: 'Air handling units use fans, and then heat air again so that it is not too cold for patients.',
+        task: 'Open the HVAC page, select AHU-WRD, set its supply fan and its reheat to Manual at 100%, and come back here.',
+        done: (t) => ['fan', 'reheat'].every((k) => t.ctl.out(`AHU-WRD.${k}`).mode === 'manual' && t.ctl.out(`AHU-WRD.${k}`).manual >= 95),
+        live: (t) => `Air handling ${Math.round(t.tel.num('EMS-1.air'))} kW`,
+      },
+      {
+        title: 'Let the meter find it',
+        body: 'The energy system does not know what you changed. It only sees that air handling uses more than usual.',
+        task: 'Wait until the energy page reports more energy than usual.',
+        done: (t) => t.alarms.isOpen('ENERGY_WASTE', 'EMS-1'),
+        live: (t) => `Air handling ${Math.round(energy(t).avg.air)} kW, usual ${Math.round(energy(t).expected('air'))} kW`,
+      },
+      {
+        title: 'The hidden cost',
+        body: 'The wards now receive hot air, so the chillers must work harder too. One forgotten switch makes two systems fight each other. This is one of the most common faults in real buildings.',
+        task: 'Set both outputs of AHU-WRD back to Auto.',
+        done: (t) => ['fan', 'reheat'].every((k) => t.ctl.out(`AHU-WRD.${k}`).mode === 'auto'),
+      },
+      {
+        title: 'What you learned',
+        body: 'Metering turns a feeling into a fact. First compare with what is usual, then follow the difference to one system, one machine and one switch. You have now completed all the system lessons.',
       },
     ],
   },
