@@ -100,7 +100,8 @@ src/
 
 | Route | Module |
 | --- | --- |
-| `/` | Overview: hospital and engineering KPIs, subsystem status, department impact |
+| `/` | Overview: status strip, live building section, system tiles, alarms, beds and department supply |
+| `/trends` | Trends: up to eight readings, one chart per unit, ready-made sets, CSV export |
 | `/3d` | 3D hospital model (status, supply or occupancy overlays, exploded floors, equipment) |
 | `/beds` | Beds & wards: bed board, status changes, capacity thresholds |
 | `/electrical` | Single-line diagram, sources, UPS, generators, loads, department impact |
@@ -114,9 +115,14 @@ src/
 
 ## Visual design and live activity
 
-- **Command view (Overview):** a site health index gauge, a live power-and-utilities topology with
-  animated energy flows (grid, transformer, main board, generators, ATS, essential bus, UPS, critical
-  care and each service) and live telemetry traces. Dead feeders turn grey and dashed during a run.
+- **Overview:** a status strip (building state, alarms by priority, power source, cooling load, outputs in
+  manual), a live **building section** showing every department, the plant and the risers that carry power,
+  chilled water, water and oxygen, one tile per system with its trend, and alarms that can be acknowledged
+  in place. Services move while they flow and turn grey when they stop.
+- **Control room style:** the screen is neutral grey. Amber and red are kept for warnings and critical alarms,
+  blue for generator supply and selection, violet for outputs in manual.
+- **Navigation** is grouped into Operate, Building systems, Learn, and Hospital & records.
+- **Alarm help:** every alarm code explains what it means and what to check first (`src/domain/alarmHelp.ts`).
 - **3D model:** exterior view of the building at dusk (curtain wall, slab bands, rooftop plant with
   cooling tower fans that turn while the towers run, helipad, signage, entrances, roads, trees, a patrolling
   ambulance). Window lighting follows the twin: lit on grid, dimmer on generator or UPS, dark with no
@@ -159,7 +165,9 @@ The simulator is being rebuilt system by system so that students can learn how a
 
 Thermal behaviour is a simplified model with time compressed, so a room responds in minutes, not hours.
 
-**Next:** dashboard and navigation; electrical, water, medical gas, lifts and fire at the same depth;
+**Done: dashboard and navigation** (see Visual design below).
+
+**Next:** electrical, water, medical gas, lifts and fire at the same depth;
 missing systems (security, nurse call, cold storage, lighting, energy); services in the 3D model; fault
 finding exercises, quizzes and an instructor view.
 

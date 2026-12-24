@@ -1,287 +1,270 @@
-import CommandView from './CommandView';
-import { Ban, BedDouble, BedSingle, BellRing, CalendarClock, Percent, Sparkles, UserRound } from 'lucide-react';
 import { useMemo } from 'react';
-import { useIsPhone } from '@/lib/useIsPhone';
-import { SubsystemIcon } from '@/ui/icons';
-import type { Subsystem } from '@/domain/types';
 import { Link } from 'react-router-dom';
+import { NAV_ICON } from '@/app/nav';
+import { can } from '@/domain/permissions';
+import { STATUS_LABEL, worst } from '@/domain/status';
+import type { Alarm, Status } from '@/domain/types';
 import { STAGES } from '@/engine/engine';
-import { allSummaries, hospitalBedTotals } from '@/engine/summary';
-import { STATUS_LABEL } from '@/domain/status';
+import { getModel } from '@/engine/subsystems';
+import type { HvacModel } from '@/engine/subsystems/hvac';
+import { allSummaries, hospitalBedTotals, siteStatus } from '@/engine/summary';
 import { fmtNum, fmtRunClock, fmtTime } from '@/lib/format';
-import { DEPARTMENTS, FLOORS, HOSPITAL, WARDS, wardById } from '@/seed/hospital';
-import { source, useTwin, useTwinStore } from '@/store/twinStore';
+import { useIsPhone } from '@/lib/useIsPhone';
+import { HOSPITAL, WARDS, wardById } from '@/seed/hospital';
+import { source, useTwin, useTwinStore, useUser } from '@/store/twinStore';
+import { Btn, Panel, Pill, SectionControls, sevTone, SimBadge, statusTone, ToneIcon, toneHex, toneText, type Tone } from '@/ui';
 import { Meter, TrendChart } from '@/ui/charts';
-import { Kpi, PageHeader, Panel, Pill, SectionControls, SimBadge, SourceBadge, sevTone, statusTone, ToneIcon, toneBorder, toneText } from '@/ui';
-import EventList from '../alarms/EventList';
+import { SubsystemIcon } from '@/ui/icons';
 import { SUBSYSTEM_ROUTE } from '../alarms/AlarmsPage';
+import EventList from '../alarms/EventList';
 import { DepartmentImpact } from '../electrical/ElectricalPage';
+import BuildingSection from './BuildingSection';
+import Spark from './Spark';
+import { SYSTEM_TILES } from './systems';
 
-export default function OverviewPage() {
+/** Colour only when something needs attention; otherwise the reading stays neutral. */
+const alert = (t: Tone) => (t === 'warn' || t === 'crit' ? toneText[t] : 'text-ink');
+
+function Figure({ label, value, sub, tone = 'off', to }: { label: string; value: string; sub?: string; tone?: Tone; to?: string }) {
+  const body = (
+    <>
+      <span className="block text-[12.5px] text-mute">{label}</span>
+      <span className={`block whitespace-nowrap font-display text-[24px] font-semibold leading-tight tnum ${alert(tone)}`}>{value}</span>
+      {sub && <span className="block truncate text-[12.5px] text-mute">{sub}</span>}
+    </>
+  );
+  return to ? (
+    <Link to={to} className="min-w-0 px-4 py-2.5 hover:bg-panel-2">
+      {body}
+    </Link>
+  ) : (
+    <div className="min-w-0 px-4 py-2.5">{body}</div>
+  );
+}
+
+/** One strip that answers: is the building all right, what is wrong, and what is it using? */
+function StatusStrip({ status, active }: { status: Status; active: Alarm[] }) {
+  const { twin } = useTwin();
+  const e = twin.elec.s;
+  const hv = getModel<HvacModel>(twin.subsystems, 'hvac').s;
+  const crit = active.filter((a) => a.severity === 'critical').length;
+  const warn = active.filter((a) => a.severity === 'warning').length;
+  const unacked = active.filter((a) => a.state === 'active' && a.severity !== 'info').length;
+  const manual = [...twin.ctl.outputs.values()].filter((o) => o.mode === 'manual').length;
+  const tone = statusTone[status];
+  const top = active[0];
+  const bad = tone === 'warn' || tone === 'crit';
+  return (
+    <section aria-label="Building status" className="grid overflow-hidden rounded-md border border-line bg-panel lg:grid-cols-[minmax(270px,1.3fr)_minmax(0,4fr)]">
+      <div className="flex items-center gap-3 border-b border-line px-4 py-3 lg:border-b-0 lg:border-r" style={bad ? { background: `color-mix(in srgb, ${toneHex[tone]} 16%, var(--panel))` } : undefined}>
+        <span className={bad ? toneText[tone] : 'text-mute'}>
+          <ToneIcon tone={tone} size={30} />
+        </span>
+        <div className="min-w-0">
+          <div className={`font-display text-[26px] font-semibold leading-none ${alert(tone)}`}>{status === 'normal' ? 'Building normal' : status === 'critical' ? 'Critical alarm' : status === 'warning' ? 'Warning' : STATUS_LABEL[status]}</div>
+          <div className="mt-1 truncate text-[13px] text-mute" title={top?.title}>
+            {bad && top ? `${top.assetId}: ${top.title}` : 'Every system is within its limits'}
+          </div>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 divide-line sm:grid-cols-3 xl:grid-cols-6 xl:divide-x">
+        <Figure to="/alarms" label="Critical alarms" value={String(crit)} sub={`${warn} warning${warn === 1 ? '' : 's'}`} tone={crit ? 'crit' : 'off'} />
+        <Figure to="/alarms" label="Not acknowledged" value={String(unacked)} sub={`${active.length} open in total`} tone={unacked ? 'warn' : 'off'} />
+        <Figure to="/electrical" label="Power source" value={e.grid ? 'Grid' : e.genKw > 1 ? 'Generators' : 'UPS only'} sub={`${fmtNum(e.grid ? e.gridKw : e.genKw)} kW`} tone={e.grid ? 'off' : e.genKw > 1 ? 'warn' : 'crit'} />
+        <Figure to="/hvac" label="Cooling load" value={`${fmtNum(hv.loadKw)} kW`} sub={`${hv.chillers.filter((c) => c.running).length} of ${hv.chillers.length} chillers on`} />
+        <Figure label="Outside air" value={`${fmtNum(hv.ambientC, 1)} °C`} sub={`${fmtNum(hv.ambientRh)}% humidity`} />
+        <Figure to="/hvac?view=points" label="Outputs in manual" value={String(manual)} sub={manual ? 'check before you leave' : 'all in auto'} tone={manual ? 'warn' : 'off'} />
+      </div>
+    </section>
+  );
+}
+
+function SystemTiles({ active }: { active: Alarm[] }) {
   const { twin, v } = useTwin();
-  const tz = useTwinStore((s) => s.tz);
-  const phone = useIsPhone();
-  const { total, wards } = useMemo(() => {
-    void v;
-    return hospitalBedTotals(twin);
-  }, [twin, v]);
-  const summaries = useMemo(() => {
+  const sums = useMemo(() => {
     void v;
     return allSummaries(twin);
   }, [twin, v]);
-  const active = twin.alarms
-    .active()
-    .slice()
-    .sort((a, b) => (a.severity === b.severity ? b.firstT - a.firstT : a.severity === 'critical' ? -1 : b.severity === 'critical' ? 1 : a.severity === 'warning' ? -1 : 1));
-  const opAlerts = active.filter((a) => a.subsystem === 'beds').length;
-  const s = twin.elec.s;
-  const rs = twin.rs;
-  const critLoads = twin.elec.cfg.topology.loads.filter((l) => l.cls === 'critical_ups');
-  const essLoads = twin.elec.cfg.topology.loads.filter((l) => l.cls === 'essential_gen' || l.cls === 'sheddable');
-  const util = [
-    { label: 'Normal power (grid)', ok: s.grid, text: s.grid ? 'available' : 'lost' },
-    { label: 'Essential power', ok: essLoads.every((l) => s.loadOn[l.id]), text: `${essLoads.filter((l) => s.loadOn[l.id]).length}/${essLoads.length} loads` },
-    { label: 'Critical power', ok: critLoads.every((l) => s.loadOn[l.id]), text: `${critLoads.filter((l) => s.loadOn[l.id]).length}/${critLoads.length} loads` },
-    ...summaries.filter((x) => ['water', 'gas', 'hvac'].includes(x.id)).map((x) => ({ label: x.label, ok: x.status === 'normal', text: x.detail })),
-  ];
-
-  const alarms = (
-    <Panel title="Active alarms" right={<Link to="/alarms" className="text-acc">{phone && active.length > 4 ? `All ${active.length} alarms` : 'All alarms'}</Link>}>
-      {active.length === 0 ? (
-        <p className="text-[13px] text-mute">No active alarms.</p>
-      ) : (
-        <ul className={`space-y-1 text-[13px] ${phone ? '' : 'max-h-[300px] overflow-auto'}`}>
-          {active.slice(0, phone ? 4 : 20).map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line py-1 last:border-0 md:flex-nowrap md:items-start">
-              <SubsystemIcon subsystem={a.subsystem} size={12} />
-              <Pill tone={sevTone[a.severity]} live={a.severity === 'critical'}>{a.severity}</Pill>
-              <Link to={`${SUBSYSTEM_ROUTE[a.subsystem]}?asset=${a.assetId}`} className="order-last w-full min-w-0 leading-snug md:order-none md:w-auto md:flex-1">
-                <b className="font-mono text-[12.5px]">{a.assetId}</b> {a.title}
+  return (
+    <Panel title="Systems" right="reading and last 30 minutes">
+      <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        {SYSTEM_TILES.map((s) => {
+          const st = worst(sums.filter((x) => x.route === s.route).map((x) => x.status));
+          const tone = statusTone[st];
+          const bad = tone === 'warn' || tone === 'crit';
+          const n = active.filter((a) => SUBSYSTEM_ROUTE[a.subsystem] === s.route && a.severity !== 'info').length;
+          const p = twin.tel.points.get(s.point);
+          const val = twin.tel.num(s.point);
+          const Icon = NAV_ICON[s.route];
+          return (
+            <li key={s.route} className="min-w-0">
+              <Link to={s.route} className="block h-full rounded-md border bg-panel-2 px-3 py-2.5 hover:border-acc" style={{ borderColor: bad ? toneHex[tone] : 'var(--line)' }}>
+                <div className="flex items-center gap-2">
+                  {Icon && <Icon size={16} className="shrink-0 text-mute" aria-hidden />}
+                  <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
+                  <span className={`flex items-center gap-1 text-[12.5px] ${bad ? toneText[tone] : 'text-mute'}`}>
+                    {bad && <ToneIcon tone={tone} size={13} />}
+                    {n ? `${n} alarm${n === 1 ? '' : 's'}` : STATUS_LABEL[st]}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <span className="truncate text-[12.5px] text-mute">{s.label}</span>
+                  <span className="whitespace-nowrap font-mono text-[17px] font-semibold tnum">
+                    {Number.isFinite(val) ? fmtNum(val, p?.decimals ?? 0) : '–'} <span className="text-[12px] font-normal text-mute">{p?.unit}</span>
+                  </span>
+                </div>
+                <Spark data={twin.tel.trends.get(s.point) ?? []} tone={bad ? toneHex[tone] : undefined} />
+                <div className="mt-1 truncate text-[12.5px] text-mute">{s.sub(twin)}</div>
               </Link>
-              <span className="ml-auto whitespace-nowrap font-mono text-[11.5px] text-faint md:ml-0">{fmtTime(a.firstAt, tz)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
+function AlarmList({ active, max }: { active: Alarm[]; max: number }) {
+  const tz = useTwinStore((s) => s.tz);
+  const run = useTwinStore((s) => s.run);
+  const ack = can(useUser().role, 'alarm.ack');
+  return (
+    <Panel title="Active alarms" right={<Link to="/alarms" className="text-acc">{active.length > max ? `All ${active.length} alarms` : 'Alarm list'}</Link>} pad={false}>
+      {active.length === 0 ? (
+        <p className="p-3 text-[13px] text-mute">No active alarms.</p>
+      ) : (
+        <ul className="text-[13px]">
+          {active.slice(0, max).map((a) => (
+            <li key={a.id} className="flex items-start gap-2 border-b border-line px-3 py-2 last:border-0">
+              <span className={`mt-0.5 ${a.severity === 'info' ? 'text-mute' : toneText[sevTone[a.severity]]}`}>
+                <ToneIcon tone={sevTone[a.severity]} size={16} />
+                <span className="sr-only">{a.severity}</span>
+              </span>
+              <Link to={`${SUBSYSTEM_ROUTE[a.subsystem]}?asset=${a.assetId}`} className="min-w-0 flex-1 leading-snug hover:underline">
+                {a.title}
+                <span className="block text-[12px] text-mute">
+                  <span className="font-mono">{a.assetId}</span> · {fmtTime(a.firstAt, tz)}
+                </span>
+              </Link>
+              {a.state === 'active' && a.severity !== 'info' ? (
+                <Btn small disabled={!ack} title={ack ? 'Acknowledge this alarm' : 'Your role cannot acknowledge alarms'} onClick={() => run({ type: 'ackAlarm', alarmId: a.id })}>
+                  Ack
+                </Btn>
+              ) : (
+                <SubsystemIcon subsystem={a.subsystem} size={12} />
+              )}
             </li>
           ))}
         </ul>
       )}
     </Panel>
   );
+}
+
+export default function OverviewPage() {
+  const { twin, v } = useTwin();
+  const phone = useIsPhone();
+  const { total, wards } = useMemo(() => {
+    void v;
+    return hospitalBedTotals(twin);
+  }, [twin, v]);
+  const rank = { critical: 0, warning: 1, info: 2 };
+  const active = twin.alarms
+    .active()
+    .slice()
+    .sort((a, b) => rank[a.severity] - rank[b.severity] || b.firstT - a.firstT);
+  const rs = twin.rs;
+  const full = [...wards].sort((a, b) => b.counts.occupancyPct - a.counts.occupancyPct).slice(0, 6);
+
+  const strip = <StatusStrip status={siteStatus(twin)} active={active} />;
+  const section = (
+    <Panel title="Building section" right="live services · click any part to open it">
+      <BuildingSection compact={phone} />
+      <p className="mt-2 text-[12.5px] text-mute">Lines move while a service is flowing and turn grey when it stops. A department outlined in blue is on generator, in amber has a warning, and in red has a critical alarm.</p>
+    </Panel>
+  );
+  const alarms = <AlarmList active={active} max={phone ? 4 : 7} />;
   const events = (
     <Panel title="Recent events" right={<Link to="/alarms" className="text-acc">Event history</Link>}>
-      <EventList events={twin.events} max={phone ? 6 : 30} />
+      <div className={phone ? '' : '[&_ol]:max-h-[230px]'}>
+        <EventList events={twin.events} max={phone ? 6 : 20} />
+      </div>
     </Panel>
   );
-  const trend = (
-    <Panel title="Electrical load trend" right="kW, last 10 min (simulated clock)">
-      <TrendChart series={[{ pointId: 'GRID.kw', label: 'Grid import' }, { pointId: 'ESS-DB.kw', label: 'Essential board' }, { pointId: 'GEN-1.kw', label: 'GEN-1' }, { pointId: 'GEN-2.kw', label: 'GEN-2' }]} unit="kW" />
-      <p className="mt-1 text-[12px] text-mute">
-        Energy imported since start: <span className="font-mono">{fmtNum(s.energyKwh, 1)} kWh</span> · generator energy <span className="font-mono">{fmtNum(s.genEnergyKwh, 1)} kWh</span>
+  const energy = (
+    <Panel title="Electrical load" right="kW, last 30 min">
+      <TrendChart windowS={1800} height={210} series={[{ pointId: 'GRID.kw', label: 'Grid import' }, { pointId: 'ESS-DB.kw', label: 'Essential board', color: '#4fc1c6' }, { pointId: 'CHW-PLANT.kw', label: 'Cooling plant', color: '#ef8a62' }]} unit="kW" />
+    </Panel>
+  );
+  const beds = (
+    <Panel title="Beds" right={<Link to="/beds" className="text-acc">Beds & wards</Link>}>
+      <p className="mb-2 text-[13.5px]">
+        <b className="font-display text-[22px]">{fmtNum(total.occupancyPct)}%</b> occupied, <b>{total.available}</b> of {total.configured} beds available in {WARDS.length} wards. Fullest wards:
       </p>
-    </Panel>
-  );
-  const occupancy = (
-    <Panel title="Bed occupancy by ward" right={<Link to="/beds" className="text-acc">Beds & wards</Link>}>
-      <div className={`space-y-1 ${phone ? '' : 'max-h-[290px] overflow-auto pr-1'}`}>
-        {wards.map((w) => {
+      <div className="space-y-1">
+        {full.map((w) => {
           const ward = wardById.get(w.id)!;
           const pct = w.counts.occupancyPct;
-          return <Meter key={w.id} narrowLabel={phone} label={ward.code} value={pct} tone={pct >= ward.critOccupancyPct ? 'crit' : pct >= ward.warnOccupancyPct ? 'warn' : 'sim'} right={`${fmtNum(pct)}% · ${w.counts.available} free`} />;
+          return <Meter key={w.id} narrowLabel={phone} label={ward.code} value={pct} tone={pct >= ward.critOccupancyPct ? 'crit' : pct >= ward.warnOccupancyPct ? 'warn' : 'off'} right={`${fmtNum(pct)}% · ${w.counts.available} free`} />;
         })}
       </div>
     </Panel>
   );
-  const utilities = (
-    <Panel title="Utility availability">
-      <ul className="space-y-1.5 text-[13px]">
-        {util.map((u) => (
-          <li key={u.label} className="flex items-center justify-between gap-2 border-b border-line pb-1.5 last:border-0">
-            <span className={`flex items-center gap-1.5 ${u.ok ? 'text-ok' : 'text-crit'}`}>
-              <ToneIcon tone={u.ok ? 'ok' : 'crit'} /> <span className="text-ink">{u.label}</span>
-            </span>
-            <span className="text-mute">{u.text}</span>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
   const departments = (
-    <Panel title="Department power status" right={<Link to="/electrical" className="text-acc">Electrical</Link>}>
+    <Panel title="Department power supply" right={<Link to="/electrical" className="text-acc">Electrical</Link>}>
       <DepartmentImpact limit={phone ? 5 : 12} />
     </Panel>
   );
-  const floors = (
-    <Panel title="Floors and departments" right="quick navigation">
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {[...FLOORS].reverse().map((f) => (
-          <div key={f.id} className="rounded-md border border-line bg-panel-2 p-2">
-            <div className="mb-1 flex items-center justify-between">
-              <b className="font-display text-[15px]">{f.name}</b>
-              <Link to={`/3d?floor=${f.id}`} className="text-[12px] text-acc">
-                Show in 3D
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {DEPARTMENTS.filter((d) => d.floorId === f.id).map((d) => {
-                const dp = twin.deptPower.find((x) => x.departmentId === d.id);
-                const tone = dp ? (dp.state === 'generator' ? 'sim' : statusTone[dp.status]) : 'off';
-                return (
-                  <Link key={d.id} to={WARDS.some((w) => w.departmentId === d.id) ? `/beds?dept=${d.id}` : `/3d?dept=${d.id}`} className={`inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5 text-[12.5px] hover:border-acc ${toneText[tone]}`}>
-                    <ToneIcon tone={tone} size={12} />
-                    <span className="text-ink">{d.name}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-    </Panel>
-  );
-  const simRun = rs && !rs.complete && (
+  return (
+    <div className="space-y-3">
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-[24px] text-ink sm:text-[28px]">{HOSPITAL.name}</h1>
+          <p className="mt-0.5 text-[13px] text-mute">Building management overview of a fictional hospital</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <SimBadge />
+          <SectionControls compact={phone} />
+        </div>
+      </header>
+      {rs && !rs.complete && (
         <Link to="/simulation" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sim bg-sim/10 px-3 py-2 text-[13.5px]">
           <span>
             <b className="text-sim">Simulation running:</b> {rs.scenario.name} · {fmtRunClock(twin.t - rs.run.startT)}
             {rs.scenario.gridFailure && ` · Stage ${STAGES.find((x) => x.id === rs.stage)!.n}: ${STAGES.find((x) => x.id === rs.stage)!.label}`}
-            {rs.blocked && <span className="text-crit"> · blocked: {rs.blocked}</span>}
+            {rs.blocked && <Pill tone="crit">blocked: {rs.blocked}</Pill>}
           </span>
           <span className="text-sim underline">{source.clock.playing ? 'Open Simulation Center' : 'Paused, open Simulation Center'}</span>
         </Link>
-      );
-
-  // Phones read top to bottom, so the order there is: is the site healthy, what is wrong,
-  // are there beds, which system, and only then the detail.
-  if (phone)
-    return (
-      <div className="space-y-3">
-        <header className="flex items-center gap-2.5">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-[22px] text-ink">{HOSPITAL.name}</h1>
-            <p className="mt-0.5 text-[13px] text-mute">Command overview · simulated data</p>
+      )}
+      {strip}
+      {phone ? (
+        <>
+          {alarms}
+          {section}
+          <SystemTiles active={active} />
+          {energy}
+          {beds}
+          {departments}
+          {events}
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,2.4fr)_minmax(320px,1fr)]">
+            {section}
+            <div className="min-w-0 space-y-3">
+              {alarms}
+              {events}
+            </div>
           </div>
-          <SectionControls compact />
-        </header>
-        {simRun}
-        <CommandView part="health" />
-        {alarms}
-
-        <section aria-label="Hospital operational KPIs" className="grid grid-cols-6 gap-2 *:col-span-2 [&>:nth-child(-n+2)]:col-span-3">
-          <Kpi icon={<Percent size={14} aria-hidden />} label="Bed occupancy" value={`${fmtNum(total.occupancyPct, 1)}%`} sub="of usable beds" tone={total.occupancyPct > 92 ? 'warn' : 'ok'} />
-          <Kpi icon={<BedSingle size={14} aria-hidden />} label="Available" value={total.available} sub={`of ${total.configured} beds`} tone="ok" />
-          <Kpi label="Occupied" value={total.occupied} tone="sim" />
-          <Kpi label="Reserved" value={total.reserved} tone="warn" />
-          <Kpi label="Bed alerts" value={opAlerts} tone={opAlerts ? 'warn' : 'ok'} />
-          <Kpi label="Cleaning" value={total.cleaning} />
-          <Kpi label="Out of use" value={total.outOfService} tone="crit" />
-          <Kpi label="Wards" value={WARDS.length} />
-        </section>
-
-        <Panel title="Infrastructure status" right={<SourceBadge source="simulated" />}>
-          <ul className="grid grid-cols-2 gap-2">
-            {summaries.map((x) => {
-              const tone = statusTone[x.status];
-              const n = active.filter((a) => x.assetIds.includes(a.assetId)).length;
-              return (
-                <li key={x.id} className="min-w-0 last:odd:col-span-2">
-                  <Link to={x.route} className={`block h-full rounded-md border border-line border-l-4 bg-panel-2 px-2.5 py-2 active:border-acc ${toneBorder[tone]}`}>
-                    <span className="block text-[13.5px] font-medium leading-tight">{x.label}</span>
-                    <span className={`mt-1 flex items-center gap-1.5 text-[12.5px] ${toneText[tone]}`}>
-                      <ToneIcon tone={tone} size={13} /> {STATUS_LABEL[x.status]}
-                      {n > 0 && <span className="ml-auto whitespace-nowrap text-mute">{n} alarm{n === 1 ? '' : 's'}</span>}
-                    </span>
-                    <span className="block truncate text-[12px] text-mute">{x.detail}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Panel>
-
-        <CommandView part="flow" />
-        <CommandView part="readings" />
-        {utilities}
-        {departments}
-        {occupancy}
-        {trend}
-        {events}
-        {floors}
-      </div>
-    );
-
-  return (
-    <div className="space-y-3">
-      <PageHeader
-        title={`${HOSPITAL.name} · command overview`}
-        sub="Hospital operations and engineering infrastructure on one shared model. Every value below is simulated demonstration data for a fictional hospital."
-        right={<SimBadge />}
-      />
-
-      {simRun}
-
-      <CommandView />
-
-      <section aria-label="Hospital operational KPIs" className="grid grid-cols-[repeat(auto-fit,minmax(155px,1fr))] gap-2">
-        <Kpi icon={<BedDouble size={14} aria-hidden />} label="Configured beds" value={total.configured} sub={`${WARDS.length} wards · ${DEPARTMENTS.length} departments`} source="simulated" />
-        <Kpi icon={<UserRound size={14} aria-hidden />} label="Occupied" value={total.occupied} tone="sim" />
-        <Kpi icon={<BedSingle size={14} aria-hidden />} label="Available" value={total.available} tone="ok" />
-        <Kpi icon={<CalendarClock size={14} aria-hidden />} label="Reserved" value={total.reserved} tone="warn" />
-        <Kpi icon={<Sparkles size={14} aria-hidden />} label="Awaiting cleaning" value={total.cleaning} />
-        <Kpi icon={<Ban size={14} aria-hidden />} label="Out of service" value={total.outOfService} tone="crit" />
-        <Kpi icon={<Percent size={14} aria-hidden />} label="Bed occupancy" value={`${fmtNum(total.occupancyPct, 1)}%`} sub="occupied ÷ operational" tone={total.occupancyPct > 92 ? 'warn' : 'ok'} source="calculated" />
-        <Kpi icon={<BellRing size={14} aria-hidden />} label="Operational alerts" value={opAlerts} sub={`${active.length} alarms open in total`} tone={opAlerts ? 'warn' : 'ok'} />
-      </section>
-
-      <Panel title="Infrastructure status" right="status · active alarms · last update · data source">
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-2">
-          {summaries.map((x) => {
-            const tone = statusTone[x.status];
-            const alarms = active.filter((a) => x.assetIds.includes(a.assetId)).length;
-            const last = x.assetIds
-              .flatMap((id) => twin.tel.pointsOf(id).map((p) => twin.tel.readings.get(p.id)?.ts ?? ''))
-              .reduce((m, t) => (t > m ? t : m), '');
-            return (
-              <li key={x.id}>
-                <Link to={x.route} className={`block rounded-md border border-line border-l-4 bg-panel-2 px-3 py-2 hover:border-acc ${toneBorder[tone]}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <SubsystemIcon subsystem={(Object.entries(SUBSYSTEM_ROUTE).find(([, r]) => r === x.route)?.[0] ?? 'electrical') as Subsystem} size={14} />
-                      <span className="truncate font-medium">{x.label}</span>
-                    </span>
-                    <SourceBadge source="simulated" />
-                  </div>
-                  <div className={`flex items-center gap-1.5 text-[13px] ${toneText[tone]}`}>
-                    <ToneIcon tone={tone} /> {STATUS_LABEL[x.status]}
-                  </div>
-                  <div className="truncate text-[12.5px] text-mute" title={x.detail}>
-                    {x.detail}
-                  </div>
-                  <div className="mt-0.5 flex justify-between text-[11.5px] text-faint">
-                    <span>
-                      {alarms} active alarm{alarms === 1 ? '' : 's'}
-                    </span>
-                    <span className="font-mono">{last ? fmtTime(last, tz) : 'no data'}</span>
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </Panel>
-
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {alarms}
-        {events}
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        {trend}
-        {occupancy}
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        {utilities}
-        {departments}
-      </div>
-
-      {floors}
+          <SystemTiles active={active} />
+          <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            {energy}
+            {beds}
+          </div>
+          {departments}
+        </>
+      )}
     </div>
   );
 }

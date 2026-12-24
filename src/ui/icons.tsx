@@ -57,22 +57,3 @@ export const EVENT_ICON: Record<EventKind, LucideIcon> = {
   info: Info,
 };
 export { CheckCheck };
-
-import { Activity, Box, FileBarChart, Gauge, Settings, ShieldAlert, Wrench } from 'lucide-react';
-/** Module icon per route, used in page headers. */
-export const ROUTE_ICON: Record<string, LucideIcon> = {
-  '/': Gauge,
-  '/3d': Box,
-  '/beds': BedDouble,
-  '/electrical': Zap,
-  '/hvac': Wind,
-  '/medical-gas': FlaskConical,
-  '/water': Droplets,
-  '/lifts': ArrowUpDown,
-  '/fire': Flame,
-  '/simulation': Activity,
-  '/assets': Wrench,
-  '/alarms': ShieldAlert,
-  '/reports': FileBarChart,
-  '/admin': Settings,
-};

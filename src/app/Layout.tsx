@@ -1,31 +1,4 @@
-import {
-  Activity,
-  Bell,
-  Box,
-  BedDouble,
-  Building2,
-  ChevronDown,
-  ClipboardList,
-  Droplets,
-  FileBarChart,
-  Flame,
-  Gauge,
-  Menu,
-  MoreHorizontal,
-  UserRound,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Moon,
-  Settings,
-  ShieldAlert,
-  Sun,
-  ArrowUpDown,
-  Wind,
-  Wrench,
-  X,
-  Zap,
-  FlaskConical,
-} from 'lucide-react';
+import { Bell, Building2, ChevronDown, ClipboardList, Menu, Moon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Sun, UserRound, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { ROLE_LABEL } from '@/domain/permissions';
@@ -44,41 +17,8 @@ import SpeedControl from '@/features/simulation/SpeedControl';
 import { SubsystemIcon } from '@/ui/icons';
 import { useLayout } from '@/store/layoutStore';
 import { AlarmToasts, LiveTicker, useAlarmCounts } from './Live';
+import { NAV, NAV_GROUPS } from './nav';
 
-/** Every page on the phone and tablet bottom bar, in scroll order, with short labels. More stays pinned on the right. */
-const BOTTOM_NAV: { to: string; label: string; icon: ReactNode }[] = [
-  { to: '/', label: 'Overview', icon: <Gauge size={20} /> },
-  { to: '/3d', label: '3D model', icon: <Box size={20} /> },
-  { to: '/simulation', label: 'Simulation', icon: <Activity size={20} /> },
-  { to: '/electrical', label: 'Electrical', icon: <Zap size={20} /> },
-  { to: '/alarms', label: 'Alarms', icon: <ShieldAlert size={20} /> },
-  { to: '/beds', label: 'Beds', icon: <BedDouble size={20} /> },
-  { to: '/hvac', label: 'HVAC', icon: <Wind size={20} /> },
-  { to: '/medical-gas', label: 'Med gas', icon: <FlaskConical size={20} /> },
-  { to: '/water', label: 'Water', icon: <Droplets size={20} /> },
-  { to: '/lifts', label: 'Lifts', icon: <ArrowUpDown size={20} /> },
-  { to: '/fire', label: 'Fire', icon: <Flame size={20} /> },
-  { to: '/assets', label: 'Assets', icon: <Wrench size={20} /> },
-  { to: '/reports', label: 'Reports', icon: <FileBarChart size={20} /> },
-  { to: '/admin', label: 'Admin', icon: <Settings size={20} /> },
-];
-
-export const NAV: { to: string; label: string; icon: ReactNode }[] = [
-  { to: '/', label: 'Overview', icon: <Gauge size={17} /> },
-  { to: '/3d', label: '3D hospital model', icon: <Box size={17} /> },
-  { to: '/beds', label: 'Beds & wards', icon: <BedDouble size={17} /> },
-  { to: '/electrical', label: 'Electrical', icon: <Zap size={17} /> },
-  { to: '/hvac', label: 'HVAC', icon: <Wind size={17} /> },
-  { to: '/medical-gas', label: 'Medical gas', icon: <FlaskConical size={17} /> },
-  { to: '/water', label: 'Water', icon: <Droplets size={17} /> },
-  { to: '/lifts', label: 'Lifts', icon: <ArrowUpDown size={17} /> },
-  { to: '/fire', label: 'Fire & safety', icon: <Flame size={17} /> },
-  { to: '/simulation', label: 'Simulation Center', icon: <Activity size={17} /> },
-  { to: '/assets', label: 'Assets & maintenance', icon: <Wrench size={17} /> },
-  { to: '/alarms', label: 'Alarms & events', icon: <ShieldAlert size={17} /> },
-  { to: '/reports', label: 'Reports & analytics', icon: <FileBarChart size={17} /> },
-  { to: '/admin', label: 'Administration', icon: <Settings size={17} /> },
-];
 
 function GlobalDrill() {
   const { twin } = useTwin();
@@ -277,7 +217,10 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [drawer]);
   const navList = (rail: boolean) => (
     <nav aria-label="Main" className="flex flex-col gap-0.5 p-2">
-      {NAV.map((n) => (
+      {NAV_GROUPS.map((g) => (
+        <div key={g.title} role="group" aria-label={g.title} className="mb-1.5 flex flex-col gap-0.5">
+          {rail ? <span className="mx-2 mb-1 border-t border-line first:hidden" aria-hidden /> : <span className="px-2.5 pb-0.5 pt-1.5 text-[12px] text-faint">{g.title}</span>}
+      {g.items.map((n) => (
         <NavLink
           key={n.to}
           to={n.to}
@@ -288,7 +231,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             `relative flex min-h-9 items-center gap-2.5 rounded-md text-[13.5px] ${rail ? 'justify-center px-0' : 'px-2.5'} ${isActive ? 'bg-panel-2 text-ink shadow-[inset_3px_0_0_var(--acc)]' : 'text-mute hover:bg-panel-2 hover:text-ink'}`
           }
         >
-          {n.icon}
+          <n.icon size={17} aria-hidden />
           <span className={rail ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{n.label}</span>
           {rail && counts[n.to] && (
             <span
@@ -307,6 +250,8 @@ export default function Layout({ children }: { children: ReactNode }) {
             </span>
           )}
         </NavLink>
+      ))}
+        </div>
       ))}
     </nav>
   );
@@ -466,7 +411,7 @@ function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: 
       <div className="flex h-16 items-stretch">
         <div className="relative min-w-0 flex-1">
           <div ref={scroller} onScroll={updateEdge} className="no-scrollbar flex h-full snap-x items-stretch overflow-x-auto overscroll-x-contain px-1">
-            {BOTTOM_NAV.map((n) => {
+            {NAV.map((n) => {
               const badge = n.to === '/alarms' ? (activeAlarms.n ? activeAlarms : undefined) : counts[n.to];
               return (
                 <NavLink
@@ -480,7 +425,7 @@ function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: 
                     <>
                       {isActive && !drawer && <span className="absolute inset-x-3 top-0 h-[3px] rounded-b bg-acc" aria-hidden />}
                       <span className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-colors ${isActive && !drawer ? 'bg-acc/14' : ''}`}>
-                        {n.icon}
+                        <n.icon size={20} aria-hidden />
                         {badge && n.to === '/alarms' && (
                           <span
                             className={`absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full px-1 text-center font-mono text-[10px] font-bold leading-[16px] text-white ${badge.crit ? 'bg-crit' : 'bg-warn'}`}
@@ -490,7 +435,7 @@ function BottomNav({ counts, drawer, setDrawer }: { counts: Record<string, { n: 
                         )}
                         {badge && n.to !== '/alarms' && <span className={`absolute right-1.5 top-1 h-2 w-2 rounded-full ring-2 ring-panel ${badge.crit ? 'bg-crit' : 'bg-warn'}`} aria-hidden />}
                       </span>
-                      <span className="max-w-full truncate px-0.5">{n.label}</span>
+                      <span className="max-w-full truncate px-0.5">{n.short}</span>
                       {badge && <span className="sr-only">, {badge.n} active alarm(s)</span>}
                     </>
                   )}

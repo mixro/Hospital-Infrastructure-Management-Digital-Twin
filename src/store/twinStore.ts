@@ -9,9 +9,11 @@ import { SEED } from '@/seed/scenarios';
 import { SimulatedSource } from '@/source/SimulatedSource';
 import type { Command, CommandResult, TwinSource } from '@/source/TwinSource';
 
+/** The twin starts a few simulated minutes ago, so trends already have a history when the page opens. */
+const WARM_UP_S = 300;
 const engine = new TwinEngine({
   seed: SEED,
-  epochMs: Date.now(),
+  epochMs: Date.now() - WARM_UP_S * 1000,
   tzOffsetMin: -new Date().getTimezoneOffset(),
   electrical: ELECTRICAL,
   wards: WARDS,
@@ -19,6 +21,8 @@ const engine = new TwinEngine({
   subsystems: createSubsystems(),
   assets: ASSETS,
 });
+
+engine.runUntil(() => false, WARM_UP_S);
 
 export const source: TwinSource = new SimulatedSource(engine);
 

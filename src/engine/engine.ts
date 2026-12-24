@@ -112,6 +112,8 @@ export class TwinEngine {
   readonly beds: BedModel;
   readonly departments: Department[];
   readonly subsystems: SubsystemModel[];
+  /** Asset register by id. */
+  readonly assets: ReadonlyMap<Id, Asset>;
   events: TwinEvent[] = [];
   runs: SimRun[] = [];
   rs: RunState | null = null;
@@ -135,6 +137,7 @@ export class TwinEngine {
     this.beds = new BedModel(opts.wards, opts.seed, opts.epochMs);
     this.departments = opts.departments;
     this.subsystems = opts.subsystems ?? [];
+    this.assets = new Map((opts.assets ?? []).map((a) => [a.id, a]));
     this.maint = new MaintenanceBook(opts.assets ?? [], opts.seed, opts.epochMs);
     registerElectricalPoints(this.tel, opts.electrical);
     for (const s of this.subsystems) s.register(this.tel, this.ctl);

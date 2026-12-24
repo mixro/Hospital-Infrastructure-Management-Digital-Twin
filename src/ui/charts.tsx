@@ -4,7 +4,8 @@ import { fmtNum, fmtTime } from '@/lib/format';
 import { useTwin, useTwinStore } from '@/store/twinStore';
 import { Empty } from '.';
 
-export const SERIES_COLORS = ['#5b9dff', '#3fbf7f', '#e3a32b', '#c27cf0', '#4fc1c6', '#ef8a62'];
+/** No green, amber or red here: those mean normal, warning and critical everywhere else. */
+export const SERIES_COLORS = ['#5b9dff', '#ef8a62', '#4fc1c6', '#c27cf0', '#c2b25c', '#e58fb4', '#8fa3ad', '#8d7bff'];
 
 const axis = { stroke: 'var(--faint)', fontSize: 11.5, tickLine: false } as const;
 const tip = {
@@ -39,7 +40,9 @@ export function TrendChart({
   windowS = 600,
   unit,
   domain,
+  legend = true,
 }: {
+  legend?: boolean;
   series: { pointId: string; label: string; color?: string }[];
   height?: number;
   windowS?: number;
@@ -73,7 +76,7 @@ export function TrendChart({
           <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(t) => fmtTime(twin.iso(t), tz).slice(0, 5)} {...axis} minTickGap={40} />
           <YAxis {...axis} width={52} domain={domain ?? y.domain} tickFormatter={(x) => fmtNum(x, domain ? 0 : y.digits)} />
           <Tooltip {...tip} labelFormatter={(t) => fmtTime(twin.iso(Number(t)), tz)} formatter={(val, name) => [`${fmtNum(Number(val), 1)}${unit ? ` ${unit}` : ''}`, series.find((s) => s.pointId === name)?.label ?? name]} />
-          {series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name) => series.find((s) => s.pointId === name)?.label ?? name} />}
+          {legend && series.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} formatter={(name) => series.find((s) => s.pointId === name)?.label ?? name} />}
           {series.map((s, i) => (
             <Line key={s.pointId} dataKey={s.pointId} stroke={s.color ?? SERIES_COLORS[i % SERIES_COLORS.length]} dot={false} strokeWidth={2} isAnimationActive={false} connectNulls />
           ))}

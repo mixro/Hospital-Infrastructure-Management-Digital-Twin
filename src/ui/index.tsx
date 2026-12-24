@@ -1,5 +1,5 @@
 import { useLocation } from 'react-router-dom';
-import { ROUTE_ICON } from './icons';
+import { NAV_ICON } from '@/app/nav';
 /** Shared visual building blocks. State is always shown with colour + icon + word. */
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleHelp, Info, Radio, WifiOff, XOctagon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -16,9 +16,9 @@ export const statusTone: Record<Status, Tone> = { normal: 'ok', warning: 'warn',
 export const sevTone: Record<Severity | 'ok', Tone> = { info: 'sim', warning: 'warn', critical: 'crit', ok: 'ok' };
 
 export const toneText: Record<Tone, string> = { ok: 'text-ok', warn: 'text-warn', crit: 'text-crit', off: 'text-off', sim: 'text-sim' };
-export const toneBorder: Record<Tone, string> = { ok: 'border-l-ok', warn: 'border-l-warn', crit: 'border-l-crit', off: 'border-l-off', sim: 'border-l-sim' };
+export const toneBorder: Record<Tone, string> = { ok: 'border-l-line-2', warn: 'border-l-warn', crit: 'border-l-crit', off: 'border-l-line-2', sim: 'border-l-sim' };
 export const toneBg: Record<Tone, string> = {
-  ok: 'bg-ok/15 text-ok',
+  ok: 'bg-off/15 text-ink',
   warn: 'bg-warn/15 text-warn',
   crit: 'bg-crit/18 text-crit',
   off: 'bg-off/15 text-mute',
@@ -187,13 +187,13 @@ export function Kpi({
 
 export function PageHeader({ title, sub, right }: { title: string; sub?: ReactNode; right?: ReactNode }) {
   const path = useLocation().pathname;
-  const I = ROUTE_ICON[path];
+  const I = NAV_ICON[path];
   return (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h1 className="flex items-center gap-2.5 text-[23px] text-ink sm:text-[28px]">
           {I && (
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-acc/40 bg-acc/12 text-acc">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-2 bg-panel-2 text-mute">
               <I size={19} aria-hidden />
             </span>
           )}

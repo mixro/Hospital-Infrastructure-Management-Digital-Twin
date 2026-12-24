@@ -95,7 +95,7 @@ export class SimulatedSource implements TwinSource {
   }
 
   private logControl(assetId: string, text: string, user: DemoUser) {
-    this.twin.log({ kind: 'command', severity: 'info', subsystem: 'hvac', assetId, text: `${assetId}: ${text} (${user.name})` });
+    this.twin.log({ kind: 'command', severity: 'info', subsystem: this.twin.assets.get(assetId)?.subsystem ?? 'system', assetId, text: `${assetId}: ${text} (${user.name})` });
   }
 
   private record(user: DemoUser, action: string, target: string, allowed: boolean) {
@@ -227,7 +227,7 @@ export class SimulatedSource implements TwinSource {
       }
       case 'resetControls':
         t.ctl.restoreDefaults();
-        t.log({ kind: 'command', severity: 'info', subsystem: 'hvac', text: `All setpoints, modes, tuning and schedules returned to default by ${user.name}` });
+        t.log({ kind: 'command', severity: 'info', subsystem: 'system', text: `All setpoints, modes, tuning and schedules returned to default by ${user.name}` });
         break;
     }
     this.record(user, cmd.type, target, true);

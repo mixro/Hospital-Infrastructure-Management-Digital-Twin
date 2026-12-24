@@ -5,6 +5,7 @@ import BedsPage from '@/features/beds/BedsPage';
 import ElectricalPage from '@/features/electrical/ElectricalPage';
 import OverviewPage from '@/features/overview/OverviewPage';
 import PlannedPage from '@/features/placeholder/PlannedPage';
+import TrendsPage from '@/features/trends/TrendsPage';
 import SimulationPage from '@/features/simulation/SimulationPage';
 import { ErrorBoundary, PageHeader } from '@/ui';
 import { modulePages } from './modules';
@@ -26,6 +27,7 @@ export default function App() {
             <Route path="/beds" element={<BedsPage />} />
             <Route path="/electrical" element={<ElectricalPage />} />
             <Route path="/simulation" element={<SimulationPage />} />
+            <Route path="/trends" element={<TrendsPage />} />
             <Route path="/alarms" element={<AlarmsPage />} />
             {modulePages.map((m) => (
               <Route key={m.path} path={m.path} element={m.element ?? <PlannedPage title={m.title} phase={m.phase} items={m.items} />} />
