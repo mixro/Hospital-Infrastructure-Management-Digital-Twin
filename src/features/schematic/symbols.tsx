@@ -2,7 +2,7 @@
  * Engineering symbols shared by the plant diagrams. Equipment is drawn in neutral greys: colour is
  * kept for alarms (red, amber), manual overrides (violet) and the temperature of water and air.
  */
-import { useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { reducedMotion, useMotion } from './anim';
 
 export type Health = 'ok' | 'off' | 'warn' | 'crit';
@@ -323,5 +323,89 @@ export function TempLegend() {
       <span className="h-2 w-24 rounded-sm" style={{ background: `linear-gradient(90deg, ${[5, 14, 22, 30, 42].map(tempColor).join(',')})` }} aria-hidden />
       <span>hot</span>
     </span>
+  );
+}
+
+/** Storage vessel seen from the side. The contents rise and fall, and the surface moves while water is flowing. */
+export function Vessel({ x, y, w, h, pct, color, health = 'ok', moving = true, round = 6, children }: { x: number; y: number; w: number; h: number; pct: number; color: string; health?: Health; moving?: boolean; round?: number; children?: ReactNode }) {
+  const ref = useRef<SVGPathElement>(null);
+  const o = useRef(0);
+  const id = useId();
+  const fill = (Math.max(0, Math.min(100, pct)) / 100) * h;
+  const top = y + h - fill;
+  useMotion((dt) => {
+    o.current = (o.current + dt * 14) % 40;
+    ref.current?.setAttribute('transform', `translate(${o.current.toFixed(1)} 0)`);
+  }, moving && fill > 4);
+  let wave = `M${x - 40} ${top + 3}`;
+  for (let i = x - 40; i < x + w + 20; i += 20) wave += ' q5 -4 10 0 t10 0';
+  return (
+    <g>
+      <clipPath id={id}>
+        <rect x={x} y={y} width={w} height={h} rx={round} />
+      </clipPath>
+      <rect x={x} y={y} width={w} height={h} rx={round} fill="var(--panel-2)" />
+      <g clipPath={`url(#${id})`}>
+        <path ref={ref} d={`${wave} V${y + h} H${x - 40} Z`} fill={color} opacity={0.62} />
+      </g>
+      <rect x={x} y={y} width={w} height={h} rx={round} fill="none" stroke={STROKE[health]} strokeWidth={2.4} />
+      {children}
+    </g>
+  );
+}
+
+/** Horizontal mark on a vessel where a control action happens. */
+export function LevelMark({ x, w, y, h, pct, label }: { x: number; w: number; y: number; h: number; pct: number; label: string }) {
+  const ly = y + h - (h * pct) / 100;
+  return (
+    <g aria-hidden>
+      <path d={`M${x} ${ly} H${x + w}`} stroke="var(--signal)" strokeWidth={1.4} strokeDasharray="4 3" />
+      <text x={x + w + 5} y={ly + 4} className="tag-l">
+        {label}
+      </text>
+    </g>
+  );
+}
+
+/** Plain equipment block with a name and a few live lines. */
+export function Block({ x, y, w, h, title, lines = [], health = 'ok', manual }: { x: number; y: number; w: number; h: number; title: string; lines?: string[]; health?: Health; manual?: boolean }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={h} rx={5} fill={FILL[health]} stroke={STROKE[health]} strokeWidth={health === 'crit' || health === 'warn' ? 2.6 : 1.8} />
+      <text x={x + 10} y={y + 19} className="lbl">
+        {title}
+      </text>
+      {lines.map((l, i) => (
+        <text key={i} x={x + 10} y={y + 36 + i * 15} className="val">
+          {l}
+        </text>
+      ))}
+      {manual && <ManualTag x={x + w - 4} y={y + 4} />}
+    </g>
+  );
+}
+
+/** Controller box: dotted signals run to and from it. */
+export function Controller({ x, y, w = 150, name, text }: { x: number; y: number; w?: number; name: string; text: string }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={46} rx={4} fill="var(--panel)" stroke="var(--signal)" strokeWidth={2} />
+      <text x={x + 10} y={y + 19} className="lbl">
+        {name}
+      </text>
+      <text x={x + 10} y={y + 36} className="val">
+        {text}
+      </text>
+    </g>
+  );
+}
+
+/** Drops falling from a leak. */
+export function Drip({ x, y, h = 26 }: { x: number; y: number; h?: number }) {
+  return (
+    <g aria-hidden>
+      <Rain x={x} y={y} h={h} color="#e3a32b" />
+      <Rain x={x + 6} y={y + 4} h={h} color="#e3a32b" />
+    </g>
   );
 }

@@ -191,6 +191,9 @@ h4 {
   font-weight: 400;
   fill: var(--mute);
 }
+.sld .arm {
+  transition: transform 0.25s ease-out;
+}
 .plant .blade {
   transition: transform 0.4s linear;
 }
@@ -408,4 +411,18 @@ h4 {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+/* Heater element glows while it is on */
+.plant .heat {
+  animation: heat 1.6s ease-in-out infinite;
+}
+@keyframes heat {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plant .heat {
+    animation: none;
+  }
 }

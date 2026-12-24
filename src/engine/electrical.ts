@@ -9,9 +9,10 @@
  * This is a software simulation only. It never sends commands to equipment,
  * and its timings are not real equipment timings.
  */
-import type { ElecNode, Id, Load } from '@/domain/types';
+import type { ElecLink, ElecNode, Id, Load } from '@/domain/types';
 import type { ElectricalConfig } from '@/seed/electrical';
 import type { TickCtx } from './context';
+import type { ControlBank } from './controls';
 
 export type GenStateName =
   | 'STANDBY'
@@ -85,6 +86,10 @@ export interface ElecState {
   ats: AtsState[];
   ups: UpsState[];
   breakers: Record<Id, boolean>;
+  /** Transformers stopped by their own protection. */
+  txTrip: Id[];
+  /** Seconds since one switchboard section lost its transformer. */
+  coupleS: number;
   tripped: Id[];
   shed: Id[];
   live: Record<Id, boolean>;
@@ -98,13 +103,15 @@ export interface ElecState {
   genKw: number;
   energyKwh: number;
   genEnergyKwh: number;
+  /** Energy metered at each board since start, kWh. */
+  boardKwh: Record<Id, number>;
 }
 
 /** Precomputed graph structure, built once from configuration. */
 export interface Graph {
   order: ElecNode[];
   byId: Map<Id, ElecNode>;
-  parents: Map<Id, { from: Id; role?: 'normal' | 'emergency' }[]>;
+  parents: Map<Id, { from: Id; role?: ElecLink['role'] }[]>;
   children: Map<Id, Id[]>;
   loadsBelow: Map<Id, Load[]>;
   loadById: Map<Id, Load>;
@@ -113,7 +120,7 @@ export interface Graph {
 export function buildGraph(cfg: ElectricalConfig): Graph {
   const { nodes, links, loads } = cfg.topology;
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const parents = new Map<Id, { from: Id; role?: 'normal' | 'emergency' }[]>();
+  const parents = new Map<Id, { from: Id; role?: ElecLink['role'] }[]>();
   const children = new Map<Id, Id[]>();
   for (const n of nodes) {
     parents.set(n.id, []);
@@ -153,6 +160,7 @@ export function initialElecState(cfg: ElectricalConfig): ElecState {
   const breakers: Record<Id, boolean> = {};
   for (const n of cfg.topology.nodes) if (n.kind === 'breaker') breakers[n.id] = true;
   for (const g of cfg.generators) breakers[g.breakerNodeId] = false;
+  breakers[cfg.couplerNodeId] = false;
   return {
     grid: true,
     gens: cfg.generators.map((g) => ({
@@ -174,6 +182,8 @@ export function initialElecState(cfg: ElectricalConfig): ElecState {
     ats: cfg.atsIds.map((id) => ({ id, st: 'ON_NORMAL', pos: 'N', tm: 0, startSignal: false, transfers: 0, history: [] })),
     ups: cfg.upses.map((u) => ({ id: u.id, mode: 'NORMAL', soc: 100, inputLive: true, outKw: 0, inKw: 0, loadPct: 0, runtimeMin: 0, overload: false })),
     breakers,
+    txTrip: [],
+    coupleS: 0,
     tripped: [],
     shed: [],
     live: {},
@@ -186,6 +196,7 @@ export function initialElecState(cfg: ElectricalConfig): ElecState {
     genKw: 0,
     energyKwh: 0,
     genEnergyKwh: 0,
+    boardKwh: {},
   };
 }
 
@@ -254,6 +265,10 @@ export class ElectricalModel {
           origin[n.id] = live[n.id] ? 'generator' : null;
           break;
         }
+        case 'transformer':
+          live[n.id] = !!firstLive && !s.txTrip.includes(n.id);
+          origin[n.id] = live[n.id] ? origin[firstLive!.from] : null;
+          break;
         case 'breaker':
           live[n.id] = !!s.breakers[n.id] && !!firstLive;
           origin[n.id] = live[n.id] ? origin[firstLive!.from] : null;
@@ -332,6 +347,9 @@ export class ElectricalModel {
             const role = cps.find((p) => p.from === n.id)?.role;
             if ((a.pos === 'N' && role !== 'normal') || (a.pos === 'E' && role !== 'emergency') || a.pos === 'O') continue;
             kw += nodeKw[c] ?? 0;
+          } else if (cps.some((p) => p.role === 'backup')) {
+            // A section draws through its own transformer while that is live, otherwise through the coupler.
+            if (cps.find((p) => live[p.from])?.from === n.id) kw += nodeKw[c] ?? 0;
           } else {
             const liveParents = cps.filter((p) => live[p.from]).length || 1;
             kw += live[n.id] ? (nodeKw[c] ?? 0) / liveParents : 0;
@@ -352,15 +370,45 @@ export class ElectricalModel {
     for (const x of s.gens) x.kw = x.closed ? nodeKw[this.genSpec(x.id).breakerNodeId] ?? 0 : 0;
   }
 
+  /**
+   * Transformer breakers and the bus coupler. When one transformer is lost the coupler closes and the
+   * other carries the whole hospital. It is interlocked: it never closes while both breakers are closed,
+   * which would join two supplies together.
+   */
+  stepIncomers(ctx: TickCtx, ctl: ControlBank) {
+    const s = this.s;
+    const bc = this.cfg.couplerNodeId;
+    s.txTrip = this.cfg.transformers.filter((x) => ctx.faults.has('tx_trip', x.id)).map((x) => x.id);
+    for (const x of this.cfg.transformers) {
+      const cmd = ctl.drive(`${x.id}.cb`, 1) > 0;
+      const closed = cmd && !s.txTrip.includes(x.id);
+      if (closed !== s.breakers[x.breakerNodeId])
+        ctx.log({ kind: 'state', severity: closed ? 'ok' : 'warning', subsystem: 'electrical', assetId: x.id, text: `${x.id}: low voltage breaker ${closed ? 'closed' : s.txTrip.includes(x.id) ? 'tripped by transformer protection' : 'opened by operator'}` });
+      s.breakers[x.breakerNodeId] = closed;
+      ctl.move(`${x.id}.cb`, closed ? 1 : 0, ctx.dt);
+    }
+    const n = this.cfg.transformers.filter((x) => s.breakers[x.breakerNodeId]).length;
+    s.coupleS = n === 1 ? s.coupleS + ctx.dt : 0;
+    const id = `${this.cfg.sections[0]}.coupler`;
+    const cmd = ctl.drive(id, s.coupleS >= 1.5 ? 1 : 0) > 0;
+    const was = s.breakers[bc];
+    s.breakers[bc] = cmd && n < 2;
+    ctl.move(id, s.breakers[bc] ? 1 : 0, ctx.dt);
+    if (was !== s.breakers[bc]) ctx.log({ kind: 'state', severity: s.breakers[bc] ? 'warning' : 'info', subsystem: 'electrical', assetId: this.cfg.sections[0], text: `Bus coupler ${s.breakers[bc] ? 'closed: one transformer supplies both sections' : 'opened: each section on its own transformer'}` });
+  }
+
   /** ATS state machines. */
-  stepAts(ctx: TickCtx) {
+  stepAts(ctx: TickCtx, ctl: ControlBank) {
     const p = ctx.params.ats;
     for (const a of this.s.ats) {
       a.tm += ctx.dt;
       const ps = this.g.parents.get(a.id)!;
       const nIn = ps.find((x) => x.role === 'normal');
       const eIn = ps.find((x) => x.role === 'emergency');
-      const normalLive = !!nIn && !!this.s.live[nIn.from];
+      // A transfer test makes the switch behave as if the normal supply had failed.
+      const test = ctl.drive(`${a.id}.test`, 0) > 0;
+      ctl.move(`${a.id}.test`, test ? 1 : 0, ctx.dt);
+      const normalLive = !!nIn && !!this.s.live[nIn.from] && !test;
       const emergLive = !!eIn && !!this.s.live[eIn.from];
       const go = (st: AtsStateName, pos?: AtsState['pos']) => {
         a.st = st;
@@ -449,12 +497,13 @@ export class ElectricalModel {
   }
 
   /** Generator state machines. */
-  stepGens(ctx: TickCtx) {
+  stepGens(ctx: TickCtx, ctl: ControlBank) {
     const p = ctx.params.gen;
     const vNom = this.cfg.nominalV;
     const fNom = this.cfg.nominalHz;
-    const start = this.s.ats.some((a) => a.startSignal);
+    const demand = this.s.ats.some((a) => a.startSignal);
     for (const x of this.s.gens) {
+      const start = ctl.drive(`${x.id}.test`, 0) > 0 || demand;
       x.tm += ctx.dt;
       const spec = this.genSpec(x.id);
       const breaker = spec.breakerNodeId;
@@ -581,6 +630,7 @@ export class ElectricalModel {
       const tgtC = running ? 72 + (x.kw / (spec.kva * spec.pf)) * 14 : 38;
       x.coolantC += (tgtC - x.coolantC) * Math.min(1, ctx.dt / 40);
       x.oilBar = running ? 4.2 + ctx.rng.jitter(0.1) : 0;
+      ctl.move(`${x.id}.test`, running ? 1 : 0, ctx.dt);
     }
   }
 
@@ -682,14 +732,16 @@ export class ElectricalModel {
     const s = this.s;
     s.energyKwh += (s.gridKw * ctx.dt) / 3600;
     s.genEnergyKwh += (s.genKw * ctx.dt) / 3600;
+    for (const n of this.cfg.topology.nodes) if (n.kind === 'bus') s.boardKwh[n.id] = (s.boardKwh[n.id] ?? 0) + ((s.nodeKw[n.id] ?? 0) * ctx.dt) / 3600;
   }
 
   /** Run one full electrical tick. */
-  step(ctx: TickCtx) {
+  step(ctx: TickCtx, ctl: ControlBank) {
     this.applyFeederFaults(ctx);
+    this.stepIncomers(ctx, ctl);
     this.solve(ctx);
-    this.stepAts(ctx);
-    this.stepGens(ctx);
+    this.stepAts(ctx, ctl);
+    this.stepGens(ctx, ctl);
     this.solve(ctx);
     this.stepUps(ctx);
     this.solve(ctx);

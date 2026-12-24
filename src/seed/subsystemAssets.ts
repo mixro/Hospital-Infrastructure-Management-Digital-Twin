@@ -70,16 +70,34 @@ export const GAS_LIMITS: Record<GasKind, { nominal: number; lo: number; hi: numb
 };
 
 // ---------------------------------------------------------------- Water
+/** Assets that own the water controllers' setpoints, loops and shared sensors. */
+export const WATER_CTL = 'WTR-CTRL';
+export const HWS_CTL = 'HWS-CTRL';
 export const WATER = {
   tanks: [
     { id: 'TK-1', name: 'Ground storage tank TK-1', capacityM3: 500, initialPct: 78 },
     { id: 'TK-2', name: 'Roof break tank TK-2', capacityM3: 120, initialPct: 72 },
   ],
   pumps: [
-    { id: 'TP-1', name: 'Transfer pump TP-1', feed: 'LD-WTR-ESS', role: 'transfer' as const, flowM3h: 40 },
-    { id: 'TP-2', name: 'Transfer pump TP-2 (standby)', feed: 'LD-WTR-ESS', role: 'transfer' as const, flowM3h: 40 },
-    { id: 'BP-1', name: 'Booster set BP-1', feed: 'LD-WTR-ESS', role: 'booster' as const, flowM3h: 0 },
+    { id: 'TP-1', name: 'Transfer pump TP-1', role: 'transfer' as const, room: 'RM-WTR' },
+    { id: 'TP-2', name: 'Transfer pump TP-2', role: 'transfer' as const, room: 'RM-WTR' },
+    { id: 'BP-1', name: 'Booster pump BP-1', role: 'booster' as const, room: 'RM-ROOF' },
+    { id: 'BP-2', name: 'Booster pump BP-2', role: 'booster' as const, room: 'RM-ROOF' },
+    { id: 'HWP-1', name: 'Hot water return pump HWP-1', role: 'hot' as const, room: 'RM-WTR' },
+    { id: 'HWP-2', name: 'Hot water return pump HWP-2', role: 'hot' as const, room: 'RM-WTR' },
+    { id: 'SP-1', name: 'Sewage pump SP-1', role: 'sewage' as const, room: 'RM-WTR' },
+    { id: 'SP-2', name: 'Sewage pump SP-2', role: 'sewage' as const, room: 'RM-WTR' },
   ],
+  /** Hot water storage heaters (calorifiers), each with its own electric heater. */
+  calorifiers: [
+    { id: 'CAL-1', name: 'Hot water calorifier CAL-1', volumeM3: 3, kw: 90 },
+    { id: 'CAL-2', name: 'Hot water calorifier CAL-2', volumeM3: 3, kw: 90 },
+  ],
+  feed: 'LD-WTR-ESS',
+  heatFeed: 'LD-HWS-N',
+  transferM3h: 45,
+  sumpM3: 6,
+  sewagePumpM3h: 30,
   zones: [
     { id: 'WZ-L0', name: 'Ground floor', floorId: 'L0', share: 0.24 },
     { id: 'WZ-L1', name: 'First floor', floorId: 'L1', share: 0.2 },
@@ -88,7 +106,8 @@ export const WATER = {
     { id: 'WZ-L4', name: 'Fourth floor', floorId: 'L4', share: 0.1 },
     { id: 'WZ-B1', name: 'Plant, kitchen & laundry', floorId: 'B1', share: 0.08 },
   ],
-  mainsFlowM3h: 34,
+  /** Most the inlet can pass with its valve fully open. */
+  mainsFlowM3h: 45,
   /** Base hospital demand (m³/h) before the daily profile is applied. */
   baseDemandM3h: 26,
 };
@@ -127,7 +146,11 @@ export const SUBSYSTEM_ASSETS: Asset[] = [
   ...GAS_ZONES.map((z) => A(z.id, `Medical gas zone ${z.name}`, 'medical_gas', 'Pipeline zone & area alarm panel', 'Distribution', z.floorId, 5, { departmentId: z.departmentIds[0] })),
   A('WM-1', 'Municipal water connection', 'water', 'Mains connection & meter', 'Supply', 'RM-WTR', 4, { plate: { x: 5, z: 50 } }),
   ...WATER.tanks.map((t) => A(t.id, t.name, 'water', 'Storage tank', 'Storage', t.id === 'TK-1' ? 'RM-WTR' : 'RM-ROOF', 4, { rating: { capacity: { value: t.capacityM3, unit: 'm³' } }, plate: t.id === 'TK-1' ? { x: 10, z: 45 } : { x: 50, z: 30 } })),
-  ...WATER.pumps.map((p, i) => A(p.id, p.name, 'water', p.role === 'booster' ? 'Booster pump set' : 'Transfer pump', 'Pumping', 'RM-WTR', 4, { plate: { x: 15 + i * 4, z: 50 } })),
+  ...WATER.pumps.map((p) => A(p.id, p.name, 'water', { transfer: 'Transfer pump', booster: 'Booster pump', hot: 'Hot water return pump', sewage: 'Sewage pump' }[p.role], 'Pumping', p.room, p.role === 'sewage' ? 3 : 4)),
+  A(WATER_CTL, 'Water plant controller', 'water', 'Plant controller', 'Controls', 'RM-WTR', 4),
+  A(HWS_CTL, 'Hot water controller', 'water', 'Plant controller', 'Controls', 'RM-WTR', 4),
+  ...WATER.calorifiers.map((c) => A(c.id, c.name, 'water', 'Calorifier', 'Hot water', 'RM-WTR', 4, { rating: { volume: { value: c.volumeM3, unit: 'm³' }, heater: { value: c.kw, unit: 'kW' } } })),
+  A('SUMP-1', 'Basement sewage sump', 'water', 'Sump', 'Drainage', 'RM-WTR', 3),
   A('UV-1', 'Filtration & UV treatment', 'water', 'Treatment skid', 'Treatment', 'RM-WTR', 3, { plate: { x: 28, z: 50 } }),
   ...WATER.zones.map((z) => A(z.id, `Water zone ${z.name}`, 'water', 'Distribution zone', 'Distribution', z.floorId, 3)),
   ...LIFTS.map((l, i) => A(l.id, l.name, 'lifts', `${l.kind[0].toUpperCase()}${l.kind.slice(1)} lift`, 'Vertical transport', 'RM-ROOF', l.kind === 'bed' ? 4 : 2, { plate: { x: 46 + i * 3, z: 28 } })),

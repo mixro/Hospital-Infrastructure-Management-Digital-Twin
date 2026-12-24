@@ -139,7 +139,7 @@ export class TwinEngine {
     this.subsystems = opts.subsystems ?? [];
     this.assets = new Map((opts.assets ?? []).map((a) => [a.id, a]));
     this.maint = new MaintenanceBook(opts.assets ?? [], opts.seed, opts.epochMs);
-    registerElectricalPoints(this.tel, opts.electrical);
+    registerElectricalPoints(this.tel, opts.electrical, this.ctl);
     for (const s of this.subsystems) s.register(this.tel, this.ctl);
     this.log({ kind: 'info', severity: 'info', subsystem: 'system', text: `Digital twin started (simulated data, seed ${opts.seed})` });
     this.tick(0);
@@ -182,8 +182,8 @@ export class TwinEngine {
     this.t += dt;
     const ctx = this.ctx(dt);
     this.applyScript(ctx);
-    this.elec.step(ctx);
-    writeElectrical(this.elec, ctx);
+    this.elec.step(ctx, this.ctl);
+    writeElectrical(this.elec, ctx, this.ctl);
     for (const s of this.subsystems) s.step(ctx, this);
     this.beds.step(ctx);
     if (this.t - this.lastBedEval >= 2) {

@@ -201,15 +201,16 @@ export interface ElecNode {
   assetId?: Id;
   nominalV: number;
   /** Schematic layout on the single-line diagram (SVG units). */
-  layout?: { x: number; y: number; w?: number; label?: 'above' | 'below' };
+  /** `tie` marks a bus coupler, drawn between the two buses it joins. */
+  layout?: { x: number; y: number; w?: number; label?: 'above' | 'below'; tie?: [Id, Id] };
 }
 
 export interface ElecLink {
   id: Id;
   from: Id;
   to: Id;
-  /** For links entering an ATS: which input they are. */
-  role?: 'normal' | 'emergency';
+  /** For links entering an ATS: which input they are. `backup` feeds a bus only while its first feed is dead. */
+  role?: 'normal' | 'emergency' | 'backup';
 }
 
 export type LoadClass = 'critical_ups' | 'essential_gen' | 'normal' | 'sheddable';
@@ -313,6 +314,8 @@ export type FaultKind =
   | 'sensor_drift'
   | 'o2_vie_low'
   | 'gas_pipeline_leak'
+  | 'tx_trip'
+  | 'heater_fail'
   | 'water_main_loss'
   | 'water_leak'
   | 'lift_fault'

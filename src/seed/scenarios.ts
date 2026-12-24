@@ -123,6 +123,14 @@ export const SCENARIOS: Scenario[] = [
     requires: 'sim.run',
   },
   {
+    id: 'transformer-trip',
+    name: 'Electrical: transformer TX-1 trips',
+    description: 'One of the two transformers stops. The bus coupler closes and TX-2 carries the whole hospital on its own.',
+    gridFailure: false,
+    faults: [{ kind: 'tx_trip', target: 'TX-1', atS: 5 }],
+    requires: 'sim.run_restricted',
+  },
+  {
     id: 'theatre-ahu-fail',
     name: 'HVAC: theatre AHU supply fan failure',
     description: 'AHU-THR loses its supply fan. Theatre pressure differential collapses and temperature drifts out of the illustrative band.',
@@ -200,6 +208,36 @@ export const SCENARIOS: Scenario[] = [
     faults: [
       { kind: 'water_main_loss', target: 'WM-1' },
       { kind: 'water_leak', target: 'WZ-L1', atS: 10 },
+    ],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'booster-pump-fail',
+    name: 'Water: duty booster pump fails',
+    description: 'BP-1 stops although it is commanded on. Pressure falls on the top floors first, then the standby pump starts.',
+    gridFailure: false,
+    faults: [{ kind: 'pump_fail', target: 'BP-1', atS: 5 }],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'hot-water-heaters-fail',
+    name: 'Water: hot water heaters fail',
+    description: 'Both calorifier heaters stop. Stored hot water cools into the range where bacteria can grow.',
+    gridFailure: false,
+    faults: [
+      { kind: 'heater_fail', target: 'CAL-1', atS: 5 },
+      { kind: 'heater_fail', target: 'CAL-2', atS: 5 },
+    ],
+    requires: 'sim.run_restricted',
+  },
+  {
+    id: 'sewage-pumps-fail',
+    name: 'Water: both sewage pumps fail',
+    description: 'The basement sump keeps filling because neither pump runs.',
+    gridFailure: false,
+    faults: [
+      { kind: 'pump_fail', target: 'SP-1', atS: 5 },
+      { kind: 'pump_fail', target: 'SP-2', atS: 5 },
     ],
     requires: 'sim.run_restricted',
   },
