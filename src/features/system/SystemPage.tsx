@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Boxes } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { Subsystem } from '@/domain/types';
 import { TrendChart } from '@/ui/charts';
 import { PageHeader, Panel, Pill, SimBadge, Tabs } from '@/ui';
@@ -35,6 +36,17 @@ export interface SystemView {
   assets: string[];
 }
 
+/** The service each system shows in the 3D model. */
+const IN_3D: Partial<Record<Subsystem, string>> = { hvac: 'cooling', electrical: 'power', energy: 'power', water: 'water', medical_gas: 'gas', fire: 'fire', lifts: 'lifts', security: 'data', lighting: 'lighting', cold: 'cold' };
+
+export function In3D({ subsystem }: { subsystem: Subsystem }) {
+  return (
+    <Link to={`/3d?system=${IN_3D[subsystem] ?? 'cooling'}`} className="flex min-h-9 items-center gap-1.5 rounded-md border border-line px-3 text-[13px] text-ink hover:border-acc">
+      <Boxes size={15} aria-hidden /> Follow it in 3D
+    </Link>
+  );
+}
+
 /** Page frame shared by the building systems: lesson, key figures, animated diagram, operation, points and alarms. */
 export default function SystemPage({ title, sub, subsystem, lesson, note, kpis, views, controllers, monitorOnly }: { title: string; sub: string; subsystem: Subsystem; lesson?: Lesson; note?: ReactNode; kpis: ReactNode; views: SystemView[]; controllers: string[]; monitorOnly?: string }) {
   const [q, setQ] = useSearchParams();
@@ -62,6 +74,7 @@ export default function SystemPage({ title, sub, subsystem, lesson, note, kpis, 
         right={
           <>
             {monitorOnly && <Pill tone="off">Monitoring only</Pill>}
+            <In3D subsystem={subsystem} />
             <SimBadge />
           </>
         }

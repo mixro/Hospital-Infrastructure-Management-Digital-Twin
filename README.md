@@ -102,7 +102,7 @@ src/
 | --- | --- |
 | `/` | Overview: status strip, live building section, system tiles, alarms, beds and department supply |
 | `/trends` | Trends: up to eight readings, one chart per unit, ready-made sets, CSV export |
-| `/3d` | 3D hospital model (status, supply or occupancy overlays, exploded floors, equipment) |
+| `/3d` | 3D hospital model (status, supply or occupancy overlays, exploded floors, equipment); services view with pipes, ducts and cables, and a guided walk per system |
 | `/beds` | Beds & wards: bed board, status changes, capacity thresholds |
 | `/electrical` | Animated switchboard, generators and UPS, breakers and transfer tests, department impact, Lesson 2 |
 | `/hvac` | Animated chilled water plant and air handling units, operator controls, zones, points list, Lesson 1 |
@@ -199,7 +199,14 @@ explain why.
 - **Lighting:** lamps follow daylight, people, the clock or dusk. An emergency battery lights the exits.
 - **Energy:** power by use from the models, so waste in one system shows on the meter and on the switchboard.
 
-**Next:** services in the 3D model; fault finding exercises, quizzes and an instructor view.
+**Done: services in the 3D model**
+
+- **Services view:** pipes, ducts, cables and data lines from the plant rooms to every floor, one system at a
+  time or several together. Stripes move with the live flow; stopped, faulty and generator-fed runs change colour.
+- **Moving plant:** fans, pumps, compressors, chillers and generators turn when their model runs. Tanks show levels.
+- **Follow a system:** a guided walk with live values at each stop, for all ten systems.
+
+**Next:** fault finding exercises, quizzes and an instructor view.
 
 ## Grid-failure simulation stages
 

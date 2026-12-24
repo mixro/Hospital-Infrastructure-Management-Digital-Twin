@@ -17,6 +17,7 @@ import PointsList from '../controls/PointsList';
 import LessonPanel from '../lessons/LessonPanel';
 import { LESSONS } from '../lessons/lessons';
 import { TempLegend } from '../schematic/symbols';
+import { In3D } from '../system/SystemPage';
 import AhuDiagram from './AhuDiagram';
 import PlantDiagram from './PlantDiagram';
 
@@ -58,7 +59,7 @@ export default function HvacPage() {
 
   return (
     <div className="space-y-3">
-      <PageHeader title="HVAC management" sub="Watch and operate the simulated cooling plant and air handling units. Design values are illustrative and compressed in time, not clinical or infection-control setpoints." right={<SimBadge />} />
+      <PageHeader title="HVAC management" sub="Watch and operate the simulated cooling plant and air handling units. Design values are illustrative and compressed in time, not clinical or infection-control setpoints." right={<><In3D subsystem="hvac" /><SimBadge /></>} />
       <LessonPanel lesson={LESSONS[0]} onStart={() => set({ view: 'air', asset: LESSONS[0].asset, point: `${LESSONS[0].asset}.room` })} />
       <LabBar />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-2">
