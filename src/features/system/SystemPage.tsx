@@ -91,7 +91,7 @@ export default function SystemPage({ title, sub, subsystem, lesson, note, kpis, 
         />
       )}
       <LabBar />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-2">{kpis}</div>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] max-sm:grid-cols-2 gap-2">{kpis}</div>
       <Tabs
         label={`${title} views`}
         tabs={[...views.map((v) => ({ id: v.id, label: v.label })), { id: 'points', label: 'Points list' }]}
@@ -112,16 +112,17 @@ export default function SystemPage({ title, sub, subsystem, lesson, note, kpis, 
         </>
       ) : (
         <>
+          {/* On phones and tablets the controls come right after the diagram they operate. */}
           <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="min-w-0 space-y-3">
+            <div className="contents min-w-0 xl:block xl:space-y-3">
               <Panel title={view.title} storeKey={`diagram-${subsystem}-${view.id}`} right={view.right}>
                 {view.diagram({ sel, onSelect, point, onPoint })}
               </Panel>
-              <Panel title="Follow the reading" right="device → controller → network → screen">
+              <Panel className="max-xl:order-2" title="Follow the reading" right="device → controller → network → screen">
                 <PointTrace pointId={point} />
               </Panel>
               {!!view.trends?.length && (
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-3 max-xl:order-3 lg:grid-cols-2">
                   {view.trends.map((x) => (
                     <Panel key={x.title} title={x.title} right={x.right ?? `${x.unit}, last 30 min`}>
                       <TrendChart windowS={1800} unit={x.unit} domain={x.domain} series={x.series} />
@@ -130,17 +131,17 @@ export default function SystemPage({ title, sub, subsystem, lesson, note, kpis, 
                 </div>
               )}
             </div>
-            <div className="min-w-0 space-y-3">
+            <div className="contents min-w-0 xl:block xl:space-y-3">
               {monitorOnly ? (
-                <Panel title="Why there are no controls" storeKey="operate">
+                <Panel className="max-xl:order-1" title="Why there are no controls" storeKey="operate">
                   <p className="text-[13.5px]">{monitorOnly}</p>
                 </Panel>
               ) : (
-                <Panel title={`Operate ${sel}`} storeKey="operate">
+                <Panel className="max-xl:order-1" title={`Operate ${sel}`} storeKey="operate">
                   <ControlPanel assetId={sel} />
                 </Panel>
               )}
-              <Panel title="Equipment details" storeKey="details">
+              <Panel className="max-xl:order-1" title="Equipment details" storeKey="details">
                 <AssetDetail id={sel} compact />
               </Panel>
             </div>

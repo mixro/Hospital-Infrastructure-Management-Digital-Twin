@@ -29,11 +29,11 @@ export default function PointsList({ controllers, value, onChange, selected, onS
         </div>
       </div>
       <div className="max-h-[520px] overflow-auto">
-        <table className="w-full min-w-[720px] text-[13px]">
-          <thead className="sticky top-0 bg-panel">
+        <table className="w-full sm:min-w-[720px] text-[13px]">
+          <thead className="sticky top-0 z-10 bg-panel">
             <tr className="border-b border-line text-left text-[12px] text-mute">
               {['Type', 'Point', 'Description', 'Field device', 'Value', 'Mode'].map((h) => (
-                <th key={h} className="px-3 py-1.5 font-medium">
+                <th key={h} className={`px-3 py-1.5 font-medium ${['Description', 'Field device', 'Mode'].includes(h) ? 'max-sm:hidden' : ''}`}>
                   {h}
                 </th>
               ))}
@@ -48,16 +48,21 @@ export default function PointsList({ controllers, value, onChange, selected, onS
                     {p.io}
                   </td>
                   <td className="px-3 py-1.5">
-                    <button className="font-mono text-acc hover:underline" onClick={() => onSelect(p.id)}>
+                    <button className="text-left font-mono text-acc [overflow-wrap:anywhere] hover:underline" onClick={() => onSelect(p.id)}>
                       {p.id}
                     </button>
+                    <span className="block text-[12.5px] sm:hidden">{p.label}</span>
+                    <span className="block text-[12px] text-mute sm:hidden">
+                      {deviceOf(p)}
+                      {o?.mode === 'manual' && ' · in manual'}
+                    </span>
                   </td>
-                  <td className="px-3 py-1.5">{p.label}</td>
-                  <td className="px-3 py-1.5 text-mute">{deviceOf(p)}</td>
+                  <td className="px-3 py-1.5 max-sm:hidden">{p.label}</td>
+                  <td className="px-3 py-1.5 text-mute max-sm:hidden">{deviceOf(p)}</td>
                   <td className="px-3 py-1.5">
                     <Value pointId={p.id} showSource={false} />
                   </td>
-                  <td className="px-3 py-1.5">{o ? o.mode === 'manual' ? <Pill tone="sim">manual</Pill> : <span className="text-mute">auto</span> : null}</td>
+                  <td className="px-3 py-1.5 max-sm:hidden">{o ? o.mode === 'manual' ? <Pill tone="sim">manual</Pill> : <span className="text-mute">auto</span> : null}</td>
                 </tr>
               );
             })}

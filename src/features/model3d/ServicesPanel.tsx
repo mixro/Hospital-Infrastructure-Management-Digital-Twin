@@ -15,19 +15,19 @@ export interface Picked {
 export function ServicePicker({ picked, onChange }: { picked: Picked; onChange: (p: Picked) => void }) {
   const all = SERVICES.every((s) => picked.on[s.id]);
   return (
-    <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-3 py-2" role="group" aria-label="Services shown">
+    <div className="no-scrollbar flex items-center gap-1.5 border-b border-line px-3 py-2 max-sm:overflow-x-auto sm:flex-wrap" role="group" aria-label="Services shown">
       {SERVICES.map((s) => (
         <button
           key={s.id}
           aria-pressed={!!picked.on[s.id]}
           onClick={() => onChange(picked.alone ? { alone: true, on: { [s.id]: true } } : { alone: false, on: { ...picked.on, [s.id]: !picked.on[s.id] } })}
-          className={`flex min-h-8 items-center gap-1.5 rounded-md border px-2 text-[12.5px] ${picked.on[s.id] ? 'border-acc bg-acc/15 text-ink' : 'border-line text-mute hover:text-ink'}`}
+          className={`flex min-h-8 items-center gap-1.5 rounded-md border px-2 max-sm:min-h-10 max-sm:shrink-0 max-sm:whitespace-nowrap text-[12.5px] ${picked.on[s.id] ? 'border-acc bg-acc/15 text-ink' : 'border-line text-mute hover:text-ink'}`}
         >
           <span className="h-2.5 w-2.5 rounded-full border border-black/30" style={{ background: s.color }} aria-hidden />
           {s.label}
         </button>
       ))}
-      <label className="ml-auto flex min-h-8 items-center gap-1.5 text-[12.5px] text-mute">
+      <label className="ml-auto flex min-h-8 max-sm:shrink-0 max-sm:whitespace-nowrap items-center gap-1.5 text-[12.5px] text-mute">
         <input
           type="checkbox"
           checked={!picked.alone}
@@ -189,7 +189,7 @@ export function FollowPanel({
                   setPlay(false);
                   go(n);
                 }}
-                className={`flex w-full gap-2 rounded px-1.5 py-1 text-left hover:bg-panel-2 ${n === i ? 'bg-panel-2 ring-1 ring-acc' : 'text-mute'}`}
+                className={`flex w-full gap-2 rounded px-1.5 py-1 text-left max-sm:py-2 hover:bg-panel-2 ${n === i ? 'bg-panel-2 ring-1 ring-acc' : 'text-mute'}`}
               >
                 <span className="w-4 shrink-0 text-right font-mono">{n + 1}</span>
                 {s.title}

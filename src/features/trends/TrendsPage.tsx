@@ -123,7 +123,7 @@ export default function TrendsPage() {
           {sel.length > 0 && (
             <Panel title="Readings shown" pad={false}>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-[13px]">
+                <table className="pin-first w-full min-w-[640px] text-[13px]">
                   <thead>
                     <tr className="border-b border-line text-left text-[12px] text-mute">
                       {['Reading', 'Now', 'Lowest', 'Average', 'Highest', ''].map((h) => (

@@ -82,9 +82,10 @@ export function AlarmToasts() {
   };
   if (!items.length && !more) return null;
   return (
-    // The Simulation Center keeps its run controls at the top, so alarms appear at the bottom there (one at a time on phones).
+    // Phones show one alarm at a time above the tab bar, clear of the run banner. The Simulation Center keeps its
+    // run controls at the top, so alarms appear at the bottom there on every screen.
     <div
-      className={`no-print fixed right-3 z-50 flex w-[min(360px,92vw)] flex-col gap-2 ${onSimulation ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 max-sm:[&>[role=status]:not(:first-child)]:hidden' : 'top-16'}`}
+      className={`no-print fixed right-3 z-50 flex w-[min(360px,calc(100vw-1.5rem))] flex-col gap-2 max-sm:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] max-sm:[&>[role=status]:not(:first-child)]:hidden ${onSimulation ? 'sm:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4' : 'sm:top-16'}`}
       aria-live="polite"
     >
       {items.map(({ alarm: a }) => {
@@ -99,7 +100,7 @@ export function AlarmToasts() {
               </Link>
               <div className="truncate text-[11.5px] text-mute">{locationName(a.locationId)}</div>
             </div>
-            <button className="h-6 w-6 shrink-0 rounded text-mute hover:text-ink" aria-label="Dismiss" onClick={() => dismiss(a.id)}>
+            <button className="-m-1.5 h-9 w-9 shrink-0 rounded sm:m-0 sm:h-6 sm:w-6 text-mute hover:text-ink" aria-label="Dismiss" onClick={() => dismiss(a.id)}>
               <X size={14} className="mx-auto" />
             </button>
           </div>

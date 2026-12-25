@@ -3,13 +3,13 @@
  * Every symbol and wire maps to a topology node/link; colours and flow come
  * only from engine state.
  */
-import { Maximize2, Minimize2, Minus, Plus, RotateCcw } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useMemo } from 'react';
 import type { ElecLink, ElecNode, Id } from '@/domain/types';
 import { fmtNum, humanState } from '@/lib/format';
 import { useTwin } from '@/store/twinStore';
 import { toneHex } from '@/ui';
 import { Flow, Spin } from '../schematic/symbols';
+import ZoomDiagram from '../schematic/ZoomDiagram';
 import { genLoadPct, nodeTone } from './elecView';
 
 const HALF: Record<string, number> = { grid: 20, generator: 20, breaker: 13, transformer: 26, ats: 20, ups: 20, bus: 0, load: 0 };
@@ -53,85 +53,15 @@ function wirePath(p: ElecNode, c: ElecNode, l: ElecLink): string {
   return `M${sx} ${sy} V${my} H${ex} V${ey}`;
 }
 
-interface ViewBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-const TOOL = 'flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 text-[13px] hover:border-acc';
-
 export default function SingleLineDiagram({ selected, onSelect }: { selected: Id | null; onSelect: (id: Id) => void }) {
   const { twin, v } = useTwin();
   const cfg = twin.elec.cfg;
   const { w: W, h: H } = cfg.sld;
-  const [vb, setVb] = useState<ViewBox>({ x: 0, y: 0, w: W, h: H });
-  const [full, setFull] = useState(false);
-  const drag = useRef<{ x: number; y: number; vb: ViewBox } | null>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const openRef = useRef<HTMLButtonElement>(null);
-
   const drawn = useMemo(() => cfg.topology.nodes.filter((n) => n.layout), [cfg]);
   const byId = twin.elec.g.byId;
   const wires = useMemo(() => cfg.topology.links.filter((l) => byId.get(l.from)?.layout && byId.get(l.to)?.layout && !byId.get(l.to)!.layout!.tie && !byId.get(l.from)!.layout!.tie), [cfg, byId]);
   const s = twin.elec.s;
   void v;
-
-  const fit = () => setVb({ x: 0, y: 0, w: W, h: H });
-  /** Zoom around a point of the diagram, or around the middle of the view. */
-  const zoom = (f: number, at?: { x: number; y: number }) =>
-    setVb((o) => {
-      const { x: cx, y: cy } = at ?? { x: o.x + o.w / 2, y: o.y + o.h / 2 };
-      const w = clamp(o.w * f, W * 0.3, W * 1.2);
-      const k = w / o.w;
-      return { x: cx - (cx - o.x) * k, y: cy - (cy - o.y) * k, w, h: o.h * k };
-    });
-  const showFull = (on: boolean) => {
-    drag.current = null;
-    fit();
-    setFull(on);
-  };
-
-  useEffect(() => {
-    if (!full) return;
-    dialogRef.current?.showModal();
-    const root = document.documentElement;
-    const before = root.style.overflow;
-    root.style.overflow = 'hidden';
-    return () => {
-      root.style.overflow = before;
-    };
-  }, [full]);
-
-  // React listens for the wheel passively, so the page would scroll as well. Attach it directly.
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) return;
-    const onWheel = (e: WheelEvent) => {
-      if (!full && !e.ctrlKey && !e.metaKey) return; // on the page, a plain wheel keeps scrolling the page
-      e.preventDefault();
-      const m = svg.getScreenCTM();
-      if (m && e.deltaY) zoom(e.deltaY > 0 ? 1.15 : 0.87, new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()));
-    };
-    svg.addEventListener('wheel', onWheel, { passive: false });
-    return () => svg.removeEventListener('wheel', onWheel);
-  });
-
-  const onDown = (e: RPointerEvent) => {
-    if ((e.target as Element).closest('.eq')) return;
-    drag.current = { x: e.clientX, y: e.clientY, vb };
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-  };
-  const onMove = (e: RPointerEvent) => {
-    const d = drag.current;
-    const scale = svgRef.current?.getScreenCTM()?.a;
-    if (!d || !scale) return;
-    setVb({ ...d.vb, x: d.vb.x - (e.clientX - d.x) / scale, y: d.vb.y - (e.clientY - d.y) / scale });
-  };
-  const onUp = () => {
-    drag.current = null;
-  };
 
   const wireState = (l: ElecLink): { cls: 'dead' | 'live' | 'flow' } => {
     if (!s.live[l.from]) return { cls: 'dead' };
@@ -205,17 +135,7 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
     .filter((x) => x.loads.length);
 
   const diagram = (
-    <svg
-      ref={svgRef}
-      className={`sld block w-full touch-none select-none ${full ? 'h-full' : 'min-w-[760px]'}`}
-      viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
-      role="img"
-      aria-label="Electrical single-line diagram (simulated)"
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerLeave={onUp}
-    >
+    <>
       <text x={W - 12} y={H - 10} textAnchor="end" className="val" style={{ fill: '#5b9dff', fontWeight: 600 }}>
         SIMULATED DATA
       </text>
@@ -415,9 +335,9 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
           </g>
         );
       })}
-    </svg>
+    </>
   );
-  const legend = (
+  const legend = (full: boolean) => (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-mute" aria-label="Diagram legend">
       {[
         [SOURCE.grid, 'From the grid'],
@@ -441,61 +361,12 @@ export default function SingleLineDiagram({ selected, onSelect }: { selected: Id
         <span className="inline-block h-2.5 w-2.5 rounded-full bg-crit" /> load without supply
       </li>
       <li>Moving marks show power flow. They move faster when more power flows.</li>
-      <li>{full ? 'Scroll to zoom, drag to pan, Esc to close' : 'Ctrl/⌘ + scroll to zoom, drag to pan'}</li>
+      <li className="hidden lg:block">{full ? 'Scroll to zoom, drag to pan, Esc to close' : 'Ctrl/⌘ + scroll to zoom, drag to pan'}</li>
     </ul>
   );
-  const zoomTools = (
-    <>
-      <button type="button" className={TOOL} aria-label="Zoom in" title="Zoom in" onClick={() => zoom(0.8)}>
-        <Plus size={16} aria-hidden />
-      </button>
-      <button type="button" className={TOOL} aria-label="Zoom out" title="Zoom out" onClick={() => zoom(1.25)}>
-        <Minus size={16} aria-hidden />
-      </button>
-      <button type="button" className={TOOL} aria-label="Reset view" title="Reset view" onClick={fit}>
-        <RotateCcw size={15} aria-hidden />
-      </button>
-    </>
-  );
-
-  if (full)
-    return (
-      <>
-        {/* Holds the place of the diagram, so the page does not jump behind the full view. */}
-        <div className="min-h-9" style={{ aspectRatio: `${W} / ${H}` }} />
-        <dialog
-          ref={dialogRef}
-          aria-label="Electrical network, full view"
-          onClose={() => {
-            showFull(false);
-            requestAnimationFrame(() => openRef.current?.focus({ preventScroll: true }));
-          }}
-          className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] text-ink"
-        >
-          <div className="flex h-full flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-1">
-              <h2 className="mr-auto text-[17px] font-semibold max-sm:w-full">Electrical network</h2>
-              {zoomTools}
-              <button type="button" className={`${TOOL} px-3 max-sm:ml-auto`} onClick={() => dialogRef.current?.close()}>
-                <Minimize2 size={15} aria-hidden /> Exit full view
-              </button>
-            </div>
-            <div className="min-h-0 flex-1">{diagram}</div>
-            {legend}
-          </div>
-        </dialog>
-      </>
-    );
   return (
-    <div className="space-y-2">
-      <div className="flex gap-1">
-        {zoomTools}
-        <button ref={openRef} type="button" className={`${TOOL} ml-auto px-3`} onClick={() => showFull(true)}>
-          <Maximize2 size={15} aria-hidden /> Full view
-        </button>
-      </div>
-      <div className="overflow-x-auto">{diagram}</div>
-      {legend}
-    </div>
+    <ZoomDiagram w={W} h={H} minW={760} title="Electrical network" tools legend={legend} svg={{ className: 'sld', role: 'img', 'aria-label': 'Electrical single-line diagram (simulated)' }}>
+      {diagram}
+    </ZoomDiagram>
   );
 }

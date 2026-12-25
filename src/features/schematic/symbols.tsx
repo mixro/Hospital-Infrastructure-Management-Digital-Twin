@@ -2,8 +2,9 @@
  * Engineering symbols shared by the plant diagrams. Equipment is drawn in neutral greys: colour is
  * kept for alarms (red, amber), manual overrides (violet) and the temperature of water and air.
  */
-import { useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode, type SVGProps } from 'react';
 import { reducedMotion, useGlide, useMotion } from './anim';
+import ZoomDiagram from './ZoomDiagram';
 
 export type Health = 'ok' | 'off' | 'warn' | 'crit';
 const STROKE: Record<Health, string> = { ok: 'var(--eq-line)', off: 'var(--faint)', warn: '#e3a32b', crit: '#ef5350' };
@@ -315,11 +316,9 @@ export function Signal({ d, on = true }: { d: string; on?: boolean }) {
 
 export function Diagram({ w, h, label, minW = 760, children }: { w: number; h: number; label: string; minW?: number; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto">
-      <svg className="sld plant block w-full" style={{ minWidth: minW }} viewBox={`0 0 ${w} ${h}`} role="group" aria-label={label} data-still={reducedMotion || undefined}>
-        {children}
-      </svg>
-    </div>
+    <ZoomDiagram w={w} h={h} minW={minW} title={label} svg={{ className: 'sld plant', role: 'group', 'aria-label': label, 'data-still': reducedMotion || undefined } as SVGProps<SVGSVGElement>}>
+      {children}
+    </ZoomDiagram>
   );
 }
 
