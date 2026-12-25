@@ -194,14 +194,6 @@ h4 {
 .sld .arm {
   transition: transform 0.25s ease-out;
 }
-.plant .blade {
-  transition: transform 0.4s linear;
-}
-@media (prefers-reduced-motion: reduce) {
-  .plant .blade {
-    transition: none;
-  }
-}
 @media print {
   .no-print {
     display: none !important;
@@ -299,7 +291,7 @@ h4 {
 }
 @keyframes critGlow {
   50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--crit) 35%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, #ef5350 35%, transparent);
   }
 }
 .spin {
@@ -333,9 +325,6 @@ h4 {
     transform: translateY(1.5px);
   }
 }
-.glide {
-  transition: transform 0.25s linear;
-}
 .progress-stripes {
   background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.18) 0 6px, transparent 6px 12px);
   background-size: 17px 17px;
@@ -360,9 +349,6 @@ h4 {
   .wave,
   .progress-stripes {
     animation: none !important;
-  }
-  .glide {
-    transition: none;
   }
 }
 

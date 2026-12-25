@@ -3,7 +3,7 @@
  * kept for alarms (red, amber), manual overrides (violet) and the temperature of water and air.
  */
 import { useId, useRef, type ReactNode } from 'react';
-import { reducedMotion, useMotion } from './anim';
+import { reducedMotion, useGlide, useMotion } from './anim';
 
 export type Health = 'ok' | 'off' | 'warn' | 'crit';
 const STROKE: Record<Health, string> = { ok: 'var(--eq-line)', off: 'var(--faint)', warn: '#e3a32b', crit: '#ef5350' };
@@ -60,8 +60,15 @@ export function Spin({ x, y, speed, children }: { x: number; y: number; speed: n
   const a = useRef(0);
   useMotion((dt) => {
     a.current = (a.current + dt * (60 + 480 * speed)) % 360;
-    ref.current?.setAttribute('transform', `rotate(${a.current.toFixed(1)} ${x} ${y})`);
+    ref.current?.setAttribute('transform', `rotate(${a.current.toFixed(2)} ${x} ${y})`);
   }, speed > 0.01);
+  return <g ref={ref}>{children}</g>;
+}
+
+/** A part that moves smoothly to where the latest twin update puts it. `at` turns the gliding values into a transform. */
+export function Move({ to, at, children }: { to: readonly number[]; at: (now: readonly number[]) => string; children: ReactNode }) {
+  const ref = useRef<SVGGElement>(null);
+  useGlide(to, (now) => ref.current?.setAttribute('transform', at(now)));
   return <g ref={ref}>{children}</g>;
 }
 
@@ -72,7 +79,7 @@ export function Flow({ d, speed, color, width = 6 }: { d: string; speed: number;
   const on = speed > 0.01;
   useMotion((dt) => {
     o.current = (o.current - dt * (14 + 60 * speed)) % 18;
-    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(1));
+    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(2));
   }, on);
   return (
     <g fill="none" strokeLinejoin="round" aria-hidden>
@@ -96,7 +103,7 @@ export function Air({ x1, x2, y, h, temp, speed, vertical }: { x1: number; x2: n
   const on = speed > 0.02;
   useMotion((dt) => {
     o.current = (o.current - dt * (20 + 130 * speed)) % 60;
-    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(1));
+    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(2));
   }, on);
   const c = tempColor(temp);
   const lines = [0.2, 0.4, 0.6, 0.8];
@@ -195,9 +202,9 @@ export function Damper({ x, y, h, pos, manual, vertical }: { x: number; y: numbe
         {Array.from({ length: n }, (_, i) => {
           const cy = y - h / 2 + gap * (i + 0.5);
           return (
-            <g key={i} className="blade" style={{ transform: `rotate(${ang}deg)`, transformOrigin: `${x}px ${cy}px` }}>
+            <Move key={i} to={[ang]} at={([a]) => `rotate(${a.toFixed(2)} ${x} ${cy})`}>
               <rect x={x - gap / 2} y={cy - 2} width={gap} height={4} rx={2} fill="var(--eq-line)" />
-            </g>
+            </Move>
           );
         })}
       </g>
@@ -279,7 +286,7 @@ function Rain({ x, y, h, color }: { x: number; y: number; h: number; color: stri
   const o = useRef(0);
   useMotion((dt) => {
     o.current = (o.current - dt * 46) % 12;
-    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(1));
+    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(2));
   }, true);
   return <path ref={ref} d={`M${x} ${y} v${h}`} stroke={color} strokeWidth={2.2} strokeDasharray="5 7" strokeLinecap="round" />;
 }
@@ -335,7 +342,7 @@ export function Vessel({ x, y, w, h, pct, color, health = 'ok', moving = true, r
   const top = y + h - fill;
   useMotion((dt) => {
     o.current = (o.current + dt * 14) % 40;
-    ref.current?.setAttribute('transform', `translate(${o.current.toFixed(1)} 0)`);
+    ref.current?.setAttribute('transform', `translate(${o.current.toFixed(2)} 0)`);
   }, moving && fill > 4);
   let wave = `M${x - 40} ${top + 3}`;
   for (let i = x - 40; i < x + w + 20; i += 20) wave += ' q5 -4 10 0 t10 0';

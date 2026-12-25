@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './app/App';
 import './index.css';
+import TwinProvider from './store/TwinProvider';
 import { source } from './store/twinStore';
 
 source.start();
@@ -10,7 +11,9 @@ source.start();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <TwinProvider>
+        <App />
+      </TwinProvider>
     </BrowserRouter>
   </StrictMode>,
 );

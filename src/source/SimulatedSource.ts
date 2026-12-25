@@ -4,7 +4,10 @@ import { TwinEngine } from '@/engine/engine';
 import { MAX_SPEED, type ClockState, type Command, type CommandResult, type TwinSource } from './TwinSource';
 
 const DT = 0.5;
-const INTERVAL_MS = 200;
+/** The engine steps on this beat; 0.5 s steps divide evenly into it, so real-time updates are evenly spaced. */
+const INTERVAL_MS = 100;
+/** Screens are updated at most this often, however fast the simulation runs. */
+const MIN_EMIT_MS = 190;
 
 const NEEDS: Partial<Record<Command['type'], Permission>> = {
   startRun: 'sim.run',
@@ -45,6 +48,8 @@ export class SimulatedSource implements TwinSource {
   private timer: ReturnType<typeof setInterval> | null = null;
   private last = 0;
   private acc = 0;
+  private lastEmit = 0;
+  private unsent = false;
   private auditSeq = 0;
 
   constructor(readonly twin: TwinEngine) {}
@@ -57,6 +62,7 @@ export class SimulatedSource implements TwinSource {
   }
 
   private emit() {
+    this.unsent = false;
     for (const fn of this.listeners) fn();
   }
 
@@ -91,7 +97,11 @@ export class SimulatedSource implements TwinSource {
         break;
       }
     }
-    if (n) this.emit();
+    if (n) this.unsent = true;
+    if (this.unsent && (now - this.lastEmit >= MIN_EMIT_MS || !this.clock.playing)) {
+      this.lastEmit = now;
+      this.emit();
+    }
   }
 
   private logControl(assetId: string, text: string, user: DemoUser) {

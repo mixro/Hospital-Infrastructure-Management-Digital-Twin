@@ -2,7 +2,7 @@ import type { ControlBank } from '@/engine/controls';
 import type { ColdModel, Fridge } from '@/engine/subsystems/cold';
 import { fmtNum } from '@/lib/format';
 import { COLD_CTL, FRIDGES, IT_ROOM, ITC_CTL } from '@/seed/services';
-import { Air, Arrow, Coil, Controller, Damper, Diagram, FanSymbol, Flow, Hit, ManualTag, Signal, Tag, Valve, tempColor, type Health } from '../schematic/symbols';
+import { Air, Arrow, Coil, Controller, Damper, Diagram, FanSymbol, Flow, Hit, ManualTag, Move, Signal, Tag, Valve, tempColor, type Health } from '../schematic/symbols';
 import type { DiagramProps } from '../system/SystemPage';
 
 type Props = DiagramProps & { m: ColdModel; ctl: ControlBank };
@@ -46,9 +46,9 @@ function Cabinet({ f, i, x, ctl, sel, onSelect, point, onPoint }: { f: Fridge; i
           </text>
         </g>
         {/* door, hinged on the right */}
-        <g className="glide" style={{ transform: `translate(${x + 138}px, ${y}px) scaleX(${(-1 + 1.32 * f.door).toFixed(2)})` }}>
+        <Move to={[f.door]} at={([k]) => `translate(${x + 138} ${y}) scale(${(-1 + 1.32 * k).toFixed(3)} 1)`}>
           <rect width={138} height={H} rx={5} fill="var(--eq-on)" opacity={f.door > 0.5 ? 0.85 : 0.13} stroke="var(--eq-line)" strokeWidth={1.6} />
-        </g>
+        </Move>
         <FanSymbol x={x + 38} y={y + H + 34} r={21} speed={f.running ? 0.8 : 0} health={h} />
         <text x={x + 68} y={y + H + 32} className="val" style={f.failed ? { fill: '#ef5350', fontWeight: 700 } : undefined}>
           {f.failed ? 'FAILED' : f.running ? 'running' : 'stopped'}

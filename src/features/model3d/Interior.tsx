@@ -5,8 +5,9 @@
  */
 import { Edges, Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BedStatus, Department, Status } from '@/domain/types';
 import type { TwinEngine } from '@/engine/engine';
 import { WARDS } from '@/seed/hospital';
@@ -69,21 +70,40 @@ function FlatRect({ x, z, w, d, y, color, opacity = 1, lift = 0.004 }: { x: numb
   );
 }
 
+const TREADS = STAIRS.flatMap((s) => Array.from({ length: 7 }, (_, k) => ({ x: s.x + s.w / 2, z: s.z + 0.56 + k * 0.75, w: s.w - 1.2 })));
+
+/** Steps of every stair on a floor, drawn in one go. */
+function Treads({ y }: { y: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const m = new THREE.Matrix4();
+    const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+    TREADS.forEach((t, i) => {
+      const [x, z] = toWorld(t.x, t.z);
+      ref.current!.setMatrixAt(i, m.compose(new THREE.Vector3(x, y + SLAB + 0.02, z), flat, new THREE.Vector3(t.w * S, 0.12 * S, 1)));
+    });
+    ref.current!.instanceMatrix.needsUpdate = true;
+    ref.current!.computeBoundingSphere();
+  }, [y]);
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, TREADS.length]} raycast={() => null} receiveShadow>
+      <planeGeometry />
+      <meshStandardMaterial color="#94a3b8" roughness={0.9} polygonOffset polygonOffsetFactor={-1} />
+    </instancedMesh>
+  );
+}
+
 /** Walls, corridor, cores and room names for one floor. */
-export function FloorPlan({ floorId, y, labels }: { floorId: string; y: number; labels: boolean }) {
+export const FloorPlan = memo(function FloorPlan({ floorId, y, labels }: { floorId: string; y: number; labels: boolean }) {
   const portal = useLabelPortal();
   return (
     <group>
       <FlatRect x={0} z={CORRIDOR.z0} w={PLATE_W} d={CORRIDOR.z1 - CORRIDOR.z0} y={y} color="#c9d1db" opacity={0.55} lift={0.016} />
       <FlatRect x={CORE.x} z={CORE.z} w={CORE.w} d={CORE.d} y={y} color="#475569" lift={0.016} />
       {STAIRS.map((s, i) => (
-        <group key={i}>
-          <FlatRect x={s.x} z={s.z} w={s.w} d={s.d} y={y} color="#3b4656" lift={0.016} />
-          {Array.from({ length: 7 }, (_, k) => (
-            <FlatRect key={k} x={s.x + 0.6} z={s.z + 0.5 + k * 0.75} w={s.w - 1.2} d={0.12} y={y} color="#94a3b8" lift={0.02} />
-          ))}
-        </group>
+        <FlatRect key={i} x={s.x} z={s.z} w={s.w} d={s.d} y={y} color="#3b4656" lift={0.016} />
       ))}
+      <Treads y={y} />
       <Walls segs={WALLS.get(floorId) ?? []} y={y} />
       {labels &&
         (ROOM_LABELS.get(floorId) ?? []).map((l) => {
@@ -96,10 +116,10 @@ export function FloorPlan({ floorId, y, labels }: { floorId: string; y: number; 
         })}
     </group>
   );
-}
+});
 
 /** A department as a tinted floor area; click to select. */
-export function DeptPatch({ d, y, color, text, selected, label, onSelect }: { d: Department; y: number; color: string; text: string; selected: boolean; label: boolean; onSelect: () => void }) {
+export const DeptPatch = memo(function DeptPatch({ d, y, color, text, selected, label, onSelect }: { d: Department; y: number; color: string; text: string; selected: boolean; label: boolean; onSelect: (s: { kind: 'dept'; id: string }) => void }) {
   const [hover, setHover] = useState(false);
   const portal = useLabelPortal();
   const [x, z] = toWorld(d.plate.x + d.plate.w / 2, d.plate.z + d.plate.d / 2);
@@ -110,7 +130,7 @@ export function DeptPatch({ d, y, color, text, selected, label, onSelect }: { d:
         receiveShadow
         onClick={(e) => {
           stop(e);
-          onSelect();
+          onSelect({ kind: 'dept', id: d.id });
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -150,7 +170,7 @@ export function DeptPatch({ d, y, color, text, selected, label, onSelect }: { d:
       )}
     </group>
   );
-}
+});
 
 /** Every configured bed on a floor, coloured by its live (simulated) status. */
 export function Beds({ floorId, y, twin, v }: { floorId: string; y: number; twin: TwinEngine; v: number }) {
@@ -206,22 +226,86 @@ const METAL = '#9aa5b1';
 const STEEL = '#c6cdd5';
 
 type V3 = [number, number, number];
-function Box({ p, s, c, m = 0.3, r = 0.55 }: { p: V3; s: V3; c: string; m?: number; r?: number }) {
-  return (
-    <mesh position={p} castShadow receiveShadow>
-      <boxGeometry args={s} />
-      <meshStandardMaterial color={c} metalness={m} roughness={r} />
-    </mesh>
-  );
+interface BoxProps {
+  p: V3;
+  s: V3;
+  c: string;
+  m?: number;
+  r?: number;
 }
-function Cyl({ p, r, h, c, rot, m = 0.4, seg = 20 }: { p: V3; r: number; h: number; c: string; rot?: V3; m?: number; seg?: number }) {
-  return (
-    <mesh position={p} rotation={rot} castShadow receiveShadow>
-      <cylinderGeometry args={[r, r, h, seg]} />
-      <meshStandardMaterial color={c} metalness={m} roughness={0.45} />
-    </mesh>
-  );
+interface CylProps {
+  p: V3;
+  r: number;
+  h: number;
+  c: string;
+  rot?: V3;
+  m?: number;
+  seg?: number;
 }
+/** Parts of a machine. They are not drawn one by one: `bake` turns a whole machine into a single mesh. */
+const Box = (_: BoxProps) => null;
+const Cyl = (_: CylProps) => null;
+
+/** One mesh for all the parts under `node`, with the colour and finish of each part stored in its corners. */
+function bake(node: ReactNode): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, at: THREE.Matrix4, c: string, metal: number, rough: number) => {
+    const n = g.attributes.position.count;
+    const { r, g: gr, b } = new THREE.Color(c);
+    const color = new Float32Array(n * 3);
+    const finish = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      color.set([r, gr, b], i * 3);
+      finish.set([metal, rough], i * 2);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+    g.setAttribute('finish', new THREE.BufferAttribute(finish, 2));
+    parts.push(g.applyMatrix4(at));
+  };
+  const place = (p: V3 = [0, 0, 0], rot: V3 = [0, 0, 0]) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...p);
+  const walk = (n: ReactNode, at: THREE.Matrix4) =>
+    Children.forEach(n, (el) => {
+      if (!isValidElement(el)) return;
+      if (el.type === Box) {
+        const q = el.props as BoxProps;
+        add(new THREE.BoxGeometry(...q.s), at.clone().multiply(place(q.p)), q.c, q.m ?? 0.3, q.r ?? 0.55);
+      } else if (el.type === Cyl) {
+        const q = el.props as CylProps;
+        add(new THREE.CylinderGeometry(q.r, q.r, q.h, q.seg ?? 20), at.clone().multiply(place(q.p, q.rot)), q.c, q.m ?? 0.4, 0.45);
+      } else {
+        // A fragment, or a group that moves its parts.
+        const q = el.props as { position?: V3; children?: ReactNode };
+        walk(q.children, q.position ? at.clone().multiply(place(q.position)) : at);
+      }
+    });
+  walk(node, new THREE.Matrix4());
+  return mergeGeometries(parts);
+}
+
+/** Shared by every machine, so the graphics card does not switch material between them. */
+const MACHINE = (() => {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 finish;\nvarying vec2 vFinish;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFinish;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.y;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.x;');
+  };
+  return m;
+})();
+
+const baked = new Map<string, { r: number; h: number; body: THREE.BufferGeometry }>();
+/** Model of a machine. Machines never change shape, so each is built once and kept. */
+function machine(pl: AssetPlacement, color: string) {
+  let m = baked.get(pl.asset.id);
+  if (!m) {
+    const { node, r, h } = modelFor(pl, color);
+    baked.set(pl.asset.id, (m = { r, h, body: bake(node) }));
+  }
+  return m;
+}
+
 const ALONG_X: V3 = [0, 0, Math.PI / 2];
 
 function cabinet(c: string, w: number, panels: number, h = 2.2, d = 0.8): ReactNode {
@@ -619,11 +703,11 @@ function Gauge({ fill, r, h }: { fill: number; r: number; h: number }) {
 }
 
 /** One piece of equipment at its placement: model, alarm beacon, selection ring and label. */
-export function Equipment({ pl, y, status, selected, showLabel, act, onSelect }: { pl: AssetPlacement; y: number; status: Status; selected: boolean; showLabel: boolean; act?: Activity; onSelect: () => void }) {
+export const Equipment = memo(function Equipment({ pl, y, status, selected, showLabel, act, onSelect }: { pl: AssetPlacement; y: number; status: Status; selected: boolean; showLabel: boolean; act?: Activity; onSelect: (s: { kind: 'asset'; id: string }) => void }) {
   const [hover, setHover] = useState(false);
   const portal = useLabelPortal();
   const color = SUBSYSTEM_MARKERS.find((m) => m.id === pl.asset.subsystem)?.color ?? '#e2e8f0';
-  const model = useMemo(() => modelFor(pl, color), [pl, color]);
+  const model = machine(pl, color);
   const rotor = useMemo(() => rotorFor(pl.asset.type), [pl]);
   const [x, z] = toWorld(pl.x, pl.z);
   const alarm = status === 'critical' ? C.critical : status === 'warning' ? C.warning : null;
@@ -643,7 +727,7 @@ export function Equipment({ pl, y, status, selected, showLabel, act, onSelect }:
         scale={S}
         onClick={(e) => {
           stop(e);
-          onSelect();
+          onSelect({ kind: 'asset', id: pl.asset.id });
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -655,7 +739,7 @@ export function Equipment({ pl, y, status, selected, showLabel, act, onSelect }:
           document.body.style.cursor = '';
         }}
       >
-        {model.node}
+        <mesh geometry={model.body} material={MACHINE} castShadow receiveShadow />
         {rotor && act?.spin !== undefined && <Rotor {...rotor} spin={act.spin} />}
         {act?.fill !== undefined && <Gauge fill={act.fill} r={model.r - 0.3} h={model.h - 0.6} />}
         {act?.lamp && (
@@ -695,6 +779,14 @@ export function Equipment({ pl, y, status, selected, showLabel, act, onSelect }:
       )}
     </group>
   );
+}, sameEquipment);
+
+/** `act` is worked out again on every update, so it is compared by value. Changes too small to see are skipped. */
+const close = (a = -1, b = -1) => Math.abs(a - b) < 0.01 && (a === 0) === (b === 0);
+function sameEquipment(a: { act?: Activity }, b: { act?: Activity }): boolean {
+  const { act: x, ...p } = a as Record<string, unknown> & { act?: Activity };
+  const { act: y, ...q } = b as Record<string, unknown> & { act?: Activity };
+  return Object.keys(q).every((k) => Object.is(p[k], q[k])) && close(x?.spin, y?.spin) && close(x?.fill, y?.fill) && x?.lamp === y?.lamp;
 }
 
 /** Plate outline used when a floor is shown as a plan: a lighter finish than the structural slab. */

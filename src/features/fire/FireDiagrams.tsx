@@ -5,7 +5,7 @@ import type { LiftModel } from '@/engine/subsystems/lifts';
 import { fmtNum } from '@/lib/format';
 import { AHUS_ON, FIRE_ZONES } from '@/seed/subsystemAssets';
 import { useMotion } from '../schematic/anim';
-import { Controller, Diagram, Drip, FanSymbol, Flow, Hit, LevelMark, Pump, Signal, Tag, Vessel } from '../schematic/symbols';
+import { Controller, Diagram, Drip, FanSymbol, Flow, Hit, LevelMark, Move, Pump, Signal, Tag, Vessel } from '../schematic/symbols';
 import type { DiagramProps } from '../system/SystemPage';
 
 type Props = DiagramProps & { m: FireModel };
@@ -24,7 +24,7 @@ function Smoke({ x, y, w, h, level }: { x: number; y: number; w: number; h: numb
   const o = useRef(0);
   useMotion((dt) => {
     o.current = (o.current + dt * 9) % 40;
-    ref.current?.setAttribute('transform', `translate(${o.current.toFixed(1)} 0)`);
+    ref.current?.setAttribute('transform', `translate(${o.current.toFixed(2)} 0)`);
   }, level > 0.03);
   if (level < 0.02) return null;
   const d = Math.min(h, 8 + level * h);
@@ -119,7 +119,9 @@ export function SmokeDiagram({ m, hvac, lifts, sel, onSelect, point, onPoint }: 
                 {[1, 2, 3].map((i) => (
                   <g key={i}>
                     <rect x={X0 + i * CW - 11} y={y} width={22} height={16} fill="var(--panel)" stroke="var(--eq-line)" strokeWidth={1.6} />
-                    <path className="glide" d="M-9 0 H9" style={{ transform: `translate(${X0 + i * CW}px, ${y + 8}px) rotate(${90 - d.pos * 0.9}deg)` }} stroke={d.stuck && alarm ? '#ef5350' : 'var(--ink)'} strokeWidth={4} />
+                    <Move to={[d.pos]} at={([p]) => `translate(${X0 + i * CW} ${y + 8}) rotate(${(90 - p * 0.9).toFixed(2)})`}>
+                      <path d="M-9 0 H9" stroke={d.stuck && alarm ? '#ef5350' : 'var(--ink)'} strokeWidth={4} />
+                    </Move>
                   </g>
                 ))}
                 {alarm && (
@@ -161,9 +163,9 @@ export function SmokeDiagram({ m, hvac, lifts, sel, onSelect, point, onPoint }: 
       {lifts.lifts.map((l, i) => (
         <g key={l.id}>
           <rect x={940 + i * 17} y={TOP} width={14} height={(i === 0 || i === 1 || i === 4 ? 6 : 5) * ROW} fill="var(--panel-2)" stroke="var(--line-2)" />
-          <g className="glide" style={{ transform: `translate(0px, ${TOP + (4 - l.pos) * ROW + 24}px)` }}>
+          <Move to={[l.pos]} at={([p]) => `translate(0 ${(TOP + (4 - p) * ROW + 24).toFixed(2)})`}>
             <rect x={942 + i * 17} width={10} height={44} fill={l.st === 'RECALL' ? '#e3a32b' : l.st === 'FAULT' ? '#ef5350' : l.st === 'MAINTENANCE' ? 'var(--line-2)' : 'var(--eq-line)'} />
-          </g>
+          </Move>
         </g>
       ))}
       <Hit label="Fire panel" selected={sel === 'FACP-1'} onClick={() => onSelect('FACP-1')} box={[16, 560, 190, 54]}>

@@ -1,4 +1,5 @@
 import { ASSETS } from '@/seed/assets';
+import { createContext, useContext } from 'react';
 import { create } from 'zustand';
 import type { DemoUser, Role } from '@/domain/types';
 import { TwinEngine } from '@/engine/engine';
@@ -59,7 +60,6 @@ function save(key: string, v: unknown) {
 }
 
 interface TwinStore {
-  version: number;
   role: Role;
   tz: string;
   theme: 'dark' | 'light';
@@ -72,7 +72,6 @@ interface TwinStore {
 }
 
 export const useTwinStore = create<TwinStore>((set, get) => ({
-  version: 0,
   role: load<Role>('twin.role', 'engineer'),
   tz: load<string>('twin.tz', browserTz),
   theme: load<'dark' | 'light'>('twin.theme', 'dark'),
@@ -92,7 +91,7 @@ export const useTwinStore = create<TwinStore>((set, get) => ({
   run: (cmd) => {
     const res = source.command(cmd, DEMO_USERS[get().role]);
     if (!res.ok) get().showToast(res.error, 'error');
-    set((s) => ({ version: s.version + 1 }));
+    twinChanged(true);
     return res;
   },
   showToast: (text, tone = 'ok') => {
@@ -103,12 +102,33 @@ export const useTwinStore = create<TwinStore>((set, get) => ({
   },
 }));
 
-source.subscribe(() => useTwinStore.setState((s) => ({ version: s.version + 1 })));
+type TwinListener = (urgent: boolean) => void;
+const twinListeners = new Set<TwinListener>();
+function twinChanged(urgent: boolean) {
+  for (const fn of twinListeners) fn(urgent);
+}
+/** Called on every twin update. `urgent` updates answer something the user just did. */
+export function onTwinChange(fn: TwinListener): () => void {
+  twinListeners.add(fn);
+  return () => {
+    twinListeners.delete(fn);
+  };
+}
+source.subscribe(() => twinChanged(false));
+
+/** Update counters, provided by TwinProvider. `slow` moves about once a second, for charts. */
+export const TwinVersion = createContext({ v: 0, slow: 0 });
 
 /** Subscribe a component to twin updates; returns the engine and a version for memo keys. */
 export function useTwin() {
-  const v = useTwinStore((s) => s.version);
+  const { v } = useContext(TwinVersion);
   return { twin: source.twin, v };
+}
+
+/** Like useTwin, for costly drawings that do not need every update. Still subscribes, so memoise what it feeds. */
+export function useSlowTwin() {
+  const { slow } = useContext(TwinVersion);
+  return { twin: source.twin, v: slow };
 }
 
 export function useUser(): DemoUser {
