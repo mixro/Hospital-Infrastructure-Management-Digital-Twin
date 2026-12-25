@@ -48,24 +48,28 @@ function SimBanner() {
   const playing = source.clock.playing;
   return (
     <div className="sim-stripes no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-1.5 font-mono text-[12.5px] font-semibold text-white" role="status">
-      <span>SIMULATION MODE — VALUES ARE NOT LIVE EQUIPMENT DATA</span>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span>
-          {rs.run.id} · {rs.scenario.name}
+      <span className="max-sm:w-full max-sm:whitespace-nowrap max-sm:text-[10px]">SIMULATION MODE — VALUES ARE NOT LIVE EQUIPMENT DATA</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full max-sm:flex-nowrap max-sm:text-[12px]">
+        <span className="max-sm:min-w-0 max-sm:flex-1 max-sm:truncate">
+          <span className="max-sm:hidden">{rs.run.id} · </span>
+          {rs.scenario.name}
         </span>
         <span>{fmtRunClock(twin.t - rs.run.startT)}</span>
         {rs.scenario.gridFailure && (
-          <span>
+          <span className="max-sm:hidden">
             Stage {st.n}: {st.label}
             {rs.blocked ? ' (blocked)' : ''}
           </span>
         )}
-        <span>{playing ? 'running' : 'paused'}</span>
-        <SpeedControl variant="banner" />
-        <Link to="/simulation" className="underline">
+        <span className={playing ? 'max-sm:hidden' : undefined}>{playing ? 'running' : 'paused'}</span>
+        {/* On phones the speed is set in the Simulation Center, one tap away. */}
+        <span className="hidden sm:inline-flex">
+          <SpeedControl variant="banner" />
+        </span>
+        <Link to="/simulation" className="underline max-sm:py-1.5">
           Controls
         </Link>
-        <button className="rounded border border-white/60 px-2 py-0.5 hover:bg-white/15" onClick={() => run({ type: 'reset' })}>
+        <button className="rounded border border-white/60 px-2 py-0.5 hover:bg-white/15 max-sm:py-1.5" onClick={() => run({ type: 'reset' })}>
           Reset
         </button>
       </span>

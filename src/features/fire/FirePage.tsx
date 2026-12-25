@@ -33,7 +33,7 @@ function CauseEffect({ m }: { m: FireModel }) {
   return (
     <Panel title="Cause and effect table" right={src ? `${fmtNum(m.s.alarmS)} s since the simulated alarm` : 'engineers test every row before a hospital opens'} pad={false}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[820px] text-[13px]">
+        <table className="pin-first w-full min-w-[820px] text-[13px]">
           <thead>
             <tr className="border-b border-line text-left align-bottom">
               <th className="px-3 py-2 font-medium">Cause: alarm in</th>
@@ -50,7 +50,7 @@ function CauseEffect({ m }: { m: FireModel }) {
               const on = src?.id === z.id;
               return (
                 <tr key={z.id} className={`border-b border-line ${on ? 'bg-panel-2' : ''}`}>
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2 max-sm:max-w-40">
                     <b className="font-mono">{z.floorId}</b> {z.name}
                     {on && <span className="block text-[12px] font-semibold text-warn">simulated alarm</span>}
                   </td>

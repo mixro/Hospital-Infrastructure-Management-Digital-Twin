@@ -412,3 +412,18 @@ h4 {
     animation: none;
   }
 }
+
+/* Phones: a tab row fades out at the edges to show that it scrolls, and wide tables keep the name of
+   each row in sight while the other columns scroll past. */
+@media (max-width: 639.98px) {
+  .tab-row {
+    mask-image: linear-gradient(90deg, transparent, #000 0.75rem, #000 calc(100% - 1.75rem), transparent);
+  }
+  .pin-first :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--panel);
+    box-shadow: 1px 0 0 var(--line);
+  }
+}

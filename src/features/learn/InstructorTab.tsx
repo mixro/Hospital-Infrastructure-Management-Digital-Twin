@@ -169,7 +169,7 @@ function ClassResults() {
         </div>
       ) : (
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full min-w-[720px] text-[13px]">
+          <table className="pin-first w-full min-w-[720px] text-[13px]">
             <thead>
               <tr className="border-b border-line text-left text-[12px] text-mute">
                 {['Student', 'Number', 'Class', 'Lessons', 'Fault finding', 'Quizzes', 'File', ''].map((h) => (
@@ -230,7 +230,7 @@ function Key() {
         <Btn onClick={() => setShow(true)}>Show the answers</Btn>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-[13px]">
+          <table className="pin-first w-full min-w-[720px] text-[13px]">
             <tbody>
               {EXERCISES.map((e) => (
                 <tr key={e.id} className="border-b border-line align-top">

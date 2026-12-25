@@ -140,15 +140,52 @@ export default function Model3DPage() {
     setMode('interior');
     setFocus(floorOfAsset(twin, id));
     building.current?.flyTo({ asset: id });
+    showStage();
+  };
+  /** On phones the lists sit below the model, so bring the model back on screen when they move the camera. */
+  const stage = useRef<HTMLDivElement>(null);
+  const showStage = () => {
+    if (window.matchMedia('(max-width: 639.98px)').matches) stage.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };
   const wide = useLayout((s) => !!s.wide['/3d']);
   const setWide = useLayout((s) => s.setWide);
+
+  const legend = (
+    <>
+      {inside &&
+        SUBSYSTEM_MARKERS.map((m) => (
+          <span key={m.id} className="flex items-center gap-1">
+            <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />
+            {m.label} equipment
+          </span>
+        ))}
+      {inside &&
+        markers.beds &&
+        BED_LEGEND.map((l) => (
+          <span key={l.label} className="flex items-center gap-1">
+            <span className="inline-block h-2 w-3 rounded-[2px]" style={{ background: l.color }} />
+            {l.label}
+          </span>
+        ))}
+      {(mode === 'exterior' ? EXTERIOR_LEGEND : svc ? SERVICE_LEGEND : LEGEND[overlay]).map((l) => (
+        <span key={l.label} className="flex items-center gap-1">
+          <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: l.color }} />
+          {l.label}
+        </span>
+      ))}
+    </>
+  );
 
   return (
     <div className="space-y-3">
       <PageHeader
         title="3D hospital model"
-        sub="Schematic, not architectural. Go Inside for cut-away floor plans with rooms, beds and every modelled component where it is installed; everything is keyed to the same IDs as alarms, diagrams and the asset register. Colours follow live simulated status; every state is also written in text."
+        sub={
+          <>
+            Schematic, not architectural. Go Inside for cut-away floor plans with rooms, beds and every modelled component where it is installed
+            <span className="max-sm:hidden">; everything is keyed to the same IDs as alarms, diagrams and the asset register. Colours follow live simulated status; every state is also written in text</span>.
+          </>
+        }
         right={<SimBadge />}
       />
       <div className={`grid grid-cols-1 items-start gap-3 ${wide ? '' : 'xl:grid-cols-[minmax(0,1fr)_380px]'}`}>
@@ -156,14 +193,14 @@ export default function Model3DPage() {
           title="Building"
           pad={false}
           right={
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="flex overflow-hidden rounded-md border border-line-2" role="group" aria-label="View">
+            <div className="flex flex-wrap items-center gap-1.5 max-sm:pb-1">
+              <div className="flex overflow-hidden rounded-md border border-line-2 max-sm:w-full" role="group" aria-label="View">
                 {MODES.map(([id, label, Icon]) => (
                   <button
                     key={id}
                     aria-pressed={mode === id}
                     onClick={() => changeMode(id)}
-                    className={`flex min-h-8 items-center gap-1 px-2.5 text-[12.5px] ${mode === id ? 'bg-acc text-white' : 'bg-panel-2 text-mute hover:text-ink'}`}
+                    className={`flex min-h-8 items-center gap-1 px-2.5 text-[12.5px] max-sm:min-h-10 max-sm:flex-1 max-sm:justify-center max-sm:px-1 ${mode === id ? 'bg-acc text-white' : 'bg-panel-2 text-mute hover:text-ink'}`}
                   >
                     <Icon size={14} aria-hidden /> {label}
                   </button>
@@ -193,16 +230,17 @@ export default function Model3DPage() {
                 <Orbit size={14} aria-hidden /> Orbit
               </Btn>
               <Btn small onClick={() => setWide('/3d', !wide)} pressed={wide}>
-                {wide ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />} {wide ? 'Normal view' : 'Wide view'}
+                {wide ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />} {wide ? 'Normal' : 'Wide'}
+                <span className="max-sm:sr-only"> view</span>
               </Btn>
               <Btn small onClick={() => building.current?.reset()}>
-                <RotateCcw size={14} aria-hidden /> Reset view
+                <RotateCcw size={14} aria-hidden /> Reset<span className="max-sm:sr-only"> view</span>
               </Btn>
             </div>
           }
         >
           {svc && <ServicePicker picked={picked} onChange={setPicked} />}
-          <div className={`relative bg-[#0b1220] ${wide ? 'h-[calc(100dvh-11rem)] min-h-[420px] sm:min-h-[600px]' : 'h-[460px] sm:h-[600px]'}`}>
+          <div ref={stage} className={`relative scroll-mt-2 bg-[#0b1220] ${wide ? 'h-[calc(100dvh-11rem)] min-h-[320px] sm:min-h-[600px]' : svc ? 'h-[clamp(280px,44dvh,460px)] sm:h-[600px]' : 'h-[clamp(300px,54dvh,460px)] sm:h-[600px]'}`}>
             {gl ? (
               <ErrorBoundary>
                 <Building
@@ -230,58 +268,38 @@ export default function Model3DPage() {
             )}
             <div className={`pointer-events-none absolute left-2 top-2 max-w-[calc(100%-1rem)] rounded bg-black/60 px-2 py-1 text-[11.5px] text-white ${inside || svc ? 'hidden md:block' : ''}`}>
               {mode === 'exterior'
-                ? 'Window lighting follows live power and alarms · click the building for a department'
+                ? <><span className="sm:hidden">Tap the building for a department</span><span className="max-sm:hidden">Window lighting follows live power and alarms · click the building for a department</span></>
                 : svc
                   ? 'Stripes move the way the content flows · point at a pipe, duct or cable to read it'
                   : inside
                     ? 'Cut-away plans · pick a floor, or find equipment in the side panel · click rooms or equipment'
-                    : 'Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker'}
+                    : <><span className="sm:hidden">Drag to turn · pinch to zoom · tap a block or marker</span><span className="max-sm:hidden">Drag to orbit · right-drag to pan · scroll to zoom · click a block or marker</span></>}
             </div>
             {(inside || svc) && (
-              <div className="absolute right-2 top-2 flex overflow-hidden rounded-md border border-white/15 bg-black/60 text-[12px] text-white" role="group" aria-label="Show floor">
+              <div className="absolute right-2 top-2 flex overflow-hidden rounded-md border border-white/15 bg-black/60 text-[12px] text-white max-sm:left-2" role="group" aria-label="Show floor">
                 {FLOOR_TABS.map((t) => (
                   <button
                     key={t.id}
                     aria-pressed={(focus ?? '') === t.id}
                     onClick={() => changeFocus(t.id || null)}
-                    className={`min-h-7 px-2 ${(focus ?? '') === t.id ? 'bg-acc font-semibold' : 'hover:bg-white/10'}`}
+                    className={`min-h-7 px-2 max-sm:min-h-9 max-sm:flex-1 max-sm:px-1 ${(focus ?? '') === t.id ? 'bg-acc font-semibold' : 'hover:bg-white/10'}`}
                   >
                     {t.label}
                   </button>
                 ))}
               </div>
             )}
-            <div className="absolute bottom-2 left-2 flex max-h-[45%] max-w-[calc(100%-9rem)] overflow-y-auto flex-wrap gap-x-3 gap-y-1 rounded bg-black/65 px-2 py-1 text-[11.5px] text-white">
-              {inside &&
-                SUBSYSTEM_MARKERS.map((m) => (
-                  <span key={m.id} className="flex items-center gap-1">
-                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />
-                    {m.label} equipment
-                  </span>
-                ))}
-              {inside &&
-                markers.beds &&
-                BED_LEGEND.map((l) => (
-                  <span key={l.label} className="flex items-center gap-1">
-                    <span className="inline-block h-2 w-3 rounded-[2px]" style={{ background: l.color }} />
-                    {l.label}
-                  </span>
-                ))}
-              {(mode === 'exterior' ? EXTERIOR_LEGEND : svc ? SERVICE_LEGEND : LEGEND[overlay]).map((l) => (
-                <span key={l.label} className="flex items-center gap-1">
-                  <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: l.color }} />
-                  {l.label}
-                </span>
-              ))}
-            </div>
+            <div className="absolute bottom-2 left-2 hidden max-h-[45%] max-w-[calc(100%-9rem)] flex-wrap gap-x-3 gap-y-1 overflow-y-auto rounded bg-black/65 px-2 py-1 text-[11.5px] text-white sm:flex">{legend}</div>
             <div className="absolute bottom-2 right-2 rounded bg-[#1b3f86] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">SIMULATED DATA</div>
           </div>
+          {/* Phones: the key goes under the model instead of covering a third of it. */}
+          <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-line px-3 py-2 text-[12px] text-mute sm:hidden">{legend}</div>
           <div className={`flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-3 py-2 text-[12.5px] ${svc ? 'hidden md:flex' : 'flex'}`}>
             <fieldset className="flex flex-wrap items-center gap-2">
               <legend className="sr-only">Visible floors</legend>
               <span className="text-mute">Floors</span>
               {[...FLOORS].reverse().map((f) => (
-                <label key={f.id} className="flex items-center gap-1">
+                <label key={f.id} className="flex items-center gap-1 max-sm:min-h-9">
                   <input type="checkbox" checked={visible[f.id]} onChange={(e) => setVisible({ ...visible, [f.id]: e.target.checked })} />
                   {f.id}
                 </label>
@@ -311,7 +329,7 @@ export default function Model3DPage() {
                 <legend className="sr-only">Equipment markers</legend>
                 <span className="text-mute">Equipment</span>
                 {[...SUBSYSTEM_MARKERS, { id: 'lifts', label: 'Lifts', color: '#e2e8f0' }, ...(inside ? [{ id: 'beds', label: 'Beds', color: '#5b9dff' }] : [])].map((m) => (
-                  <label key={m.id} className="flex items-center gap-1">
+                  <label key={m.id} className="flex items-center gap-1 max-sm:min-h-9">
                     <input type="checkbox" checked={!!markers[m.id]} onChange={(e) => setMarkers({ ...markers, [m.id]: e.target.checked })} />
                     <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m.color }} aria-hidden />
                     {m.label}
@@ -331,6 +349,7 @@ export default function Model3DPage() {
                 setFocus(null);
                 if (st.asset) setSel({ kind: 'asset', id: st.asset });
                 building.current?.flyTo(st.asset ? { asset: st.asset } : { spot: st.spot });
+                showStage();
               }}
               onSystem={(id) => setPicked({ alone: true, on: { [id]: true } })}
               onEnd={() => building.current?.reset()}
@@ -533,7 +552,7 @@ function EquipmentFinder({ twin, selected, onLocate }: { twin: TwinEngine; selec
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="ID, name, type or room (e.g. GEN, chiller, ICU)"
-          className="min-h-8 w-full rounded-md border border-line bg-panel-2 pl-7 pr-2 text-[13px] text-ink placeholder:text-mute"
+          className="min-h-10 w-full rounded-md border border-line bg-panel-2 pl-7 sm:min-h-8 pr-2 text-[13px] text-ink placeholder:text-mute"
         />
       </label>
       <div className="mt-2 max-h-[340px] space-y-2 overflow-y-auto pr-1">

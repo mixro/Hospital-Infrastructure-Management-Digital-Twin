@@ -217,12 +217,12 @@ export default function OverviewPage() {
   );
   return (
     <div className="space-y-3">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div className="min-w-0">
+      <header className="flex items-start sm:items-end justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <h1 className="text-[24px] text-ink sm:text-[28px]">{HOSPITAL.name}</h1>
           <p className="mt-0.5 text-[13px] text-mute">Building management overview of a fictional hospital</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <SimBadge />
           <SectionControls compact={phone} />
         </div>

@@ -257,7 +257,10 @@ export function RestoreDefaults() {
   const user = useUser();
   return (
     <Btn small disabled={!can(user.role, 'control.operate')} onClick={() => run({ type: 'resetControls' })} title="Return every setpoint, mode, schedule and tuning value to its default">
-      <RotateCcw size={14} aria-hidden /> Restore defaults
+      <RotateCcw size={14} aria-hidden />
+      <span>
+        Restore<span className="max-sm:sr-only"> defaults</span>
+      </span>
     </Btn>
   );
 }

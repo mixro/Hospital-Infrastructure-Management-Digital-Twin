@@ -71,11 +71,11 @@ export default function BuildingSection({ compact = false }: { compact?: boolean
   const water = getModel<WaterModel>(twin.subsystems, 'water').s;
   const lifts = getModel<LiftModel>(twin.subsystems, 'lifts').lifts;
 
-  const W = compact ? 420 : 1000;
+  const W = compact ? 430 : 1000;
   const L = compact ? 30 : 58; // floor names
-  const DW = compact ? 208 : 612; // departments
+  const DW = compact ? 200 : 612; // departments
   const RX = L + DW + (compact ? 18 : 30); // first riser
-  const RG = compact ? 23 : 44;
+  const RG = compact ? 25 : 44;
   const top = compact ? 60 : 74;
   const upper = [...FLOORS].filter((f) => f.level >= 0).reverse();
   const rowY = (level: number) => top + (4 - level) * ROW;
@@ -106,20 +106,20 @@ export default function BuildingSection({ compact = false }: { compact?: boolean
   const genBad = e.gens.some((g) => g.st === 'FAULT' || g.st === 'UNAVAILABLE');
   const o2Low = gas.zones.some((z) => z.O2 < 320);
   const booster = water.zones.some((z) => z.pressureBar > 2);
-  const risers: { id: string; name: string; short: string; to: string; speed: number; color: string }[] = [
-    { id: 'grid', name: 'Normal power', short: 'Power', to: '/electrical', speed: e.live['NE-DB'] ? 0.3 + e.gridKw / 2400 : 0, color: 'var(--eq-line)' },
-    { id: 'ess', name: 'Essential power', short: 'Essent.', to: '/electrical', speed: ess ? 0.45 : 0, color: e.origin['ESS-DB'] === 'generator' ? TINT.sim : 'var(--eq-line)' },
-    { id: 'chw', name: 'Chilled water', short: 'Chilled', to: '/hvac', speed: pumpsOn ? Math.min(1, hv.chwFlow / 50) : 0, color: tempColor(hv.chwsC) },
-    { id: 'water', name: 'Cold water', short: 'Water', to: '/water', speed: booster ? Math.min(1, water.demandM3h / 45) : 0, color: '#6f9fc8' },
-    { id: 'o2', name: 'Oxygen', short: 'O₂', to: '/medical-gas', speed: o2Low ? 0.05 : 0.25, color: o2Low ? TINT.crit : '#a9b6bb' },
+  const risers: { id: string; name: string; short: string; tiny: string; to: string; speed: number; color: string }[] = [
+    { id: 'grid', name: 'Normal power', short: 'Power', tiny: 'Grid', to: '/electrical', speed: e.live['NE-DB'] ? 0.3 + e.gridKw / 2400 : 0, color: 'var(--eq-line)' },
+    { id: 'ess', name: 'Essential power', short: 'Essent.', tiny: 'Ess.', to: '/electrical', speed: ess ? 0.45 : 0, color: e.origin['ESS-DB'] === 'generator' ? TINT.sim : 'var(--eq-line)' },
+    { id: 'chw', name: 'Chilled water', short: 'Chilled', tiny: 'Cool', to: '/hvac', speed: pumpsOn ? Math.min(1, hv.chwFlow / 50) : 0, color: tempColor(hv.chwsC) },
+    { id: 'water', name: 'Cold water', short: 'Water', tiny: 'H₂O', to: '/water', speed: booster ? Math.min(1, water.demandM3h / 45) : 0, color: '#6f9fc8' },
+    { id: 'o2', name: 'Oxygen', short: 'O₂', tiny: 'O₂', to: '/medical-gas', speed: o2Low ? 0.05 : 0.25, color: o2Low ? TINT.crit : '#a9b6bb' },
   ];
 
   const pick = (id: string) => () => nav(id);
   const plantRow = b1 + 12;
   // Two rows of plant boxes on phones, one row on wide screens.
-  const px = (i: number) => (compact ? L + 6 + (i % 3) * 116 : L + 8 + i * 122);
+  const px = (i: number) => (compact ? L + 6 + (i % 3) * 112 : L + 8 + i * 122);
   const py = (i: number) => (compact ? plantRow + Math.floor(i / 3) * 56 : plantRow);
-  const pw = compact ? 110 : 116;
+  const pw = compact ? 106 : 116;
 
   return (
     <div className="overflow-x-auto">
@@ -205,8 +205,8 @@ export default function BuildingSection({ compact = false }: { compact?: boolean
               {upper.map((f) => (
                 <circle key={f.id} cx={x} cy={rowY(f.level) + ROW / 2} r={compact ? 4 : 5.5} fill="var(--panel)" stroke={r.speed ? r.color : 'var(--wire-dead)'} strokeWidth={2} />
               ))}
-              <text x={x} y={top - 8} textAnchor="middle" className="tag-l" style={{ fontSize: compact ? 8.5 : 11 }}>
-                {compact ? r.short.slice(0, 5) : r.short}
+              <text x={x} y={top - 8} textAnchor="middle" className="tag-l" style={{ fontSize: compact ? 10.5 : 11 }}>
+                {compact ? r.tiny : r.short}
               </text>
             </Hit>
           );
@@ -214,7 +214,7 @@ export default function BuildingSection({ compact = false }: { compact?: boolean
 
         {/* Lift shafts with live cars */}
         <Hit label={`Lifts, ${lifts.filter((l) => ['IDLE', 'RUNNING', 'DOORS'].includes(l.st)).length} of ${lifts.length} in service`} onClick={pick('/lifts')} box={[liftX - 4, top - 24, 6 * (shaft + 2) + 6, H - top + 16]}>
-          <text x={liftX + 3 * (shaft + 2)} y={top - 8} textAnchor="middle" className="tag-l" style={{ fontSize: compact ? 8.5 : 11 }}>
+          <text x={liftX + 3 * (shaft + 2)} y={top - 8} textAnchor="middle" className="tag-l" style={{ fontSize: compact ? 10.5 : 11 }}>
             Lifts
           </text>
           {lifts.map((l, i) => {
@@ -241,7 +241,7 @@ export default function BuildingSection({ compact = false }: { compact?: boolean
             <path d={`M${px(1) + 12} ${py(1) + 24} H${px(1) + 28} M${px(1) + 20} ${py(1) + 16} V${py(1) + 32}`} stroke="var(--eq-line)" strokeWidth={2} />
           </Spin>
         </Plant>
-        <Plant x={px(2)} y={py(2)} w={pw} name="Chillers" value={`${chOn} of ${hv.chillers.length} on`} health={chBad ? 'crit' : 'ok'} onClick={pick('/hvac')}>
+        <Plant x={px(2)} y={py(2)} w={pw} name="Chillers" value={`${chOn} of ${hv.chillers.length}${compact ? '' : ' on'}`} health={chBad ? 'crit' : 'ok'} onClick={pick('/hvac')}>
           <circle cx={px(2) + 20} cy={py(2) + 24} r={12} fill="var(--panel)" stroke="var(--eq-line)" strokeWidth={1.6} />
           <Spin x={px(2) + 20} y={py(2) + 24} speed={chOn ? 0.5 : 0}>
             {[0, 60, 120].map((a) => (

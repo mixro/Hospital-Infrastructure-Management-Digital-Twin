@@ -62,7 +62,7 @@ export default function HvacPage() {
       <PageHeader title="HVAC management" sub="Watch and operate the simulated cooling plant and air handling units. Design values are illustrative and compressed in time, not clinical or infection-control setpoints." right={<><In3D subsystem="hvac" /><SimBadge /></>} />
       <LessonPanel lesson={LESSONS[0]} onStart={() => set({ view: 'air', asset: LESSONS[0].asset, point: `${LESSONS[0].asset}.room` })} />
       <LabBar />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(165px,1fr))] max-sm:grid-cols-2 gap-2">
         <Kpi label="Cooling load" value={`${fmtNum(s.loadKw)} kW`} sub={`${chOn} of ${s.chillers.length} chillers running`} tone={chBad ? 'crit' : 'off'} />
         <Kpi label="Chilled water supply" value={`${fmtNum(s.chwsC, 1)} °C`} sub={`setpoint ${fmtNum(twin.ctl.sp(`${PLANT_ID}.chws_sp`), 1)} °C`} tone={s.chwsC > 12 ? 'crit' : s.chwsC > 9 ? 'warn' : 'off'} />
         <Kpi label="Plant electricity" value={`${fmtNum(s.plantKw)} kW`} sub={s.plantKw > 1 ? `${fmtNum(s.coolingKw / s.plantKw, 1)} kW cooling per kW` : 'plant stopped'} />
@@ -88,7 +88,7 @@ export default function HvacPage() {
 
       {(view === 'plant' || view === 'air') && (
         <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-3">
+          <div className="contents min-w-0 xl:block xl:space-y-3">
             <Panel title={view === 'plant' ? 'Chilled water plant' : spec.name} storeKey={`diagram-${view}`} right={<TempLegend />}>
               {view === 'plant' ? (
                 <PlantDiagram s={s} ctl={twin.ctl} sel={plantSel} onSelect={(id) => set(isAhu(id) ? { view: 'air', asset: id, point: `${id}.room` } : { view: 'plant', asset: id })} point={point} onPoint={onPoint} />
@@ -96,11 +96,11 @@ export default function HvacPage() {
                 <AhuDiagram a={a} spec={spec} s={s} ctl={twin.ctl} point={point} onPoint={onPoint} />
               )}
             </Panel>
-            <Panel title="Follow the reading" right="device → controller → network → screen">
+            <Panel className="max-xl:order-2" title="Follow the reading" right="device → controller → network → screen">
               <PointTrace pointId={point} />
             </Panel>
             {view === 'air' ? (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-1 gap-3 max-xl:order-3 lg:grid-cols-2">
                 <Panel title="Temperatures" right="°C, last 30 min">
                   <TrendChart windowS={1800} unit="°C" series={[{ pointId: `${ahuId}.room`, label: 'Room' }, { pointId: `${ahuId}.room_sp`, label: 'Room setpoint', color: '#96a2a6' }, { pointId: `${ahuId}.supply`, label: 'Supply air', color: '#4fc1c6' }, { pointId: `${ahuId}.return`, label: 'Return air', color: '#c27cf0' }]} />
                 </Panel>
@@ -109,7 +109,7 @@ export default function HvacPage() {
                 </Panel>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              <div className="grid min-w-0 grid-cols-1 gap-3 max-xl:order-3 lg:grid-cols-2">
                 <Panel title="Water temperatures" right="°C, last 30 min">
                   <TrendChart windowS={1800} unit="°C" series={[{ pointId: `${PLANT_ID}.chws`, label: 'Chilled supply' }, { pointId: `${PLANT_ID}.chwr`, label: 'Chilled return', color: '#4fc1c6' }, { pointId: `${PLANT_ID}.cws`, label: 'Condenser to chillers', color: '#ef8a62' }, { pointId: `${PLANT_ID}.cwr`, label: 'Condenser to towers', color: '#c27cf0' }]} />
                 </Panel>
@@ -119,11 +119,11 @@ export default function HvacPage() {
               </div>
             )}
           </div>
-          <div className="min-w-0 space-y-3">
-            <Panel title={`Operate ${sel}`} storeKey="operate">
+          <div className="contents min-w-0 xl:block xl:space-y-3">
+            <Panel className="max-xl:order-1" title={`Operate ${sel}`} storeKey="operate">
               <ControlPanel assetId={sel} />
             </Panel>
-            <Panel title="Equipment details" storeKey="details">
+            <Panel className="max-xl:order-1" title="Equipment details" storeKey="details">
               <AssetDetail id={sel} compact />
             </Panel>
           </div>
@@ -151,7 +151,7 @@ export default function HvacPage() {
         <>
           <Panel title="Zones" right="illustrative, configurable bands" pad={false}>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-[13px]">
+              <table className="pin-first w-full min-w-[900px] text-[13px]">
                 <thead>
                   <tr className="border-b border-line text-left text-[12px] text-mute">
                     {['Zone', 'Departments', 'AHU', 'Room temp.', 'Setpoint', 'Band', 'RH', 'Pressure diff.', 'Status'].map((h) => (

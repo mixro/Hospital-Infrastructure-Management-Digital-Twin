@@ -3,7 +3,7 @@ import { NAV_ICON } from '@/app/nav';
 /** Shared visual building blocks. State is always shown with colour + icon + word. */
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronsDownUp, ChevronsUpDown, CircleHelp, Info, Radio, WifiOff, XOctagon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Component, useEffect, useId } from 'react';
+import { Component, useEffect, useId, useRef } from 'react';
 import { effectiveQuality, limitStatus } from '@/domain/status';
 import type { DataSource, Quality, Severity, Status } from '@/domain/types';
 import { fmtNum, fmtTime } from '@/lib/format';
@@ -102,10 +102,10 @@ export function Panel({
   return (
     <section id={id} className={`min-w-0 rounded-md border border-line bg-panel ${className}`}>
       {(title || right) && (
-        <header className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 ${collapsed ? '' : 'border-b border-line'}`}>
+        <header className={`flex flex-wrap items-center justify-between gap-x-2 px-3 py-1.5 sm:gap-2 sm:py-2 ${collapsed ? '' : 'border-b border-line'}`}>
           {key ? (
             <button
-              className="-ml-1 flex min-h-7 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2"
+              className="-ml-1 flex min-h-9 items-center gap-1.5 rounded px-1 text-left hover:bg-panel-2 sm:min-h-7"
               aria-expanded={!collapsed}
               aria-controls={bodyId}
               onClick={() => setCollapsed(key, !collapsed)}
@@ -180,7 +180,7 @@ export function Kpi({
       <div key={k} className="val-in font-display text-[22px] font-semibold leading-tight text-ink tnum">
         {value}
       </div>
-      {sub && <div className="truncate text-[12.5px] text-mute">{sub}</div>}
+      {sub && <div className="text-[12.5px] leading-snug text-mute sm:truncate sm:leading-normal">{sub}</div>}
     </div>
   );
 }
@@ -189,21 +189,26 @@ export function PageHeader({ title, sub, right }: { title: string; sub?: ReactNo
   const path = useLocation().pathname;
   const I = NAV_ICON[path];
   return (
-    <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
+    <div className="mb-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-2 sm:gap-3">
+      <div className="min-w-0 max-sm:w-full">
         <h1 className="flex items-center gap-2.5 text-[23px] text-ink sm:text-[28px]">
           {I && (
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-2 bg-panel-2 text-mute">
               <I size={19} aria-hidden />
             </span>
           )}
-          {title}
+          <span className="min-w-0 flex-1">{title}</span>
+          <span className="font-sans sm:hidden">
+            <SectionControls compact />
+          </span>
         </h1>
         {sub && <p className="mt-1 max-w-[80ch] text-[13px] text-mute sm:text-[13.5px]">{sub}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {right}
-        <SectionControls />
+        <span className="hidden sm:block">
+          <SectionControls />
+        </span>
       </div>
     </div>
   );
@@ -302,9 +307,10 @@ export function Btn({
   );
 }
 
+/** Hidden on phones, where the top bar already says "Demo data" on every page. */
 export function SimBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-sm bg-sim/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sim" title="All values on this page are simulated demonstration data">
+    <span className="hidden items-center gap-1 rounded-sm bg-sim/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sim sm:inline-flex" title="All values on this page are simulated demonstration data">
       <Radio size={11} aria-hidden /> SIMULATED DATA
     </span>
   );
@@ -342,15 +348,22 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 export const inputCls = 'min-h-10 rounded-md border border-line-2 bg-panel-2 px-2.5 text-[14px] text-ink';
 
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (t: T) => void; label: string }) {
+  const row = useRef<HTMLDivElement>(null);
+  // On phones the tabs are one row that scrolls sideways. Keep the open one in sight without moving the page.
+  useEffect(() => {
+    const el = row.current;
+    const tab = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && tab) el.scrollTo({ left: tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2 });
+  }, [value]);
   return (
-    <div className="no-print flex flex-wrap gap-1" role="tablist" aria-label={label}>
+    <div ref={row} className="tab-row no-print no-scrollbar relative flex gap-1 max-sm:-mx-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:py-0.5 sm:flex-wrap" role="tablist" aria-label={label}>
       {tabs.map((t) => (
         <button
           key={t.id}
           role="tab"
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
-          className={`min-h-10 rounded-md border px-4 text-[13.5px] ${value === t.id ? 'border-acc bg-acc/15 text-ink' : 'border-line text-mute hover:text-ink'}`}
+          className={`min-h-10 rounded-md border px-3 text-[13.5px] max-sm:shrink-0 max-sm:whitespace-nowrap sm:px-4 ${value === t.id ? 'border-acc bg-acc/15 text-ink' : 'border-line text-mute hover:text-ink'}`}
         >
           {t.label}
           {t.count !== undefined && <span className="ml-1.5 font-mono text-[12px] text-faint">{t.count}</span>}

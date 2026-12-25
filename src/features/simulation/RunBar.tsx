@@ -30,9 +30,9 @@ export default function RunBar({ scenarioName, startBlocked, onStart }: { scenar
           : 'This scenario has no stages';
 
   return (
-    <section aria-label="Run controls" className="no-print sticky top-0 z-30 overflow-hidden rounded-md border border-line-2 bg-panel shadow-lg">
+    <section aria-label="Run controls" className="no-print sticky top-0 z-30 overflow-hidden [@media(max-height:500px)]:static rounded-md border border-line-2 bg-panel shadow-lg">
       {active && (
-        <p className="sim-stripes px-3 py-1 font-mono text-[10.5px] font-semibold text-white sm:text-[11.5px]" role="status">
+        <p className="sim-stripes px-3 py-1 font-mono whitespace-nowrap text-[10px] font-semibold text-white sm:text-[11.5px]" role="status">
           SIMULATION MODE — VALUES ARE NOT LIVE EQUIPMENT DATA
         </p>
       )}
@@ -42,7 +42,8 @@ export default function RunBar({ scenarioName, startBlocked, onStart }: { scenar
             {scenarioName}
           </b>
           <span className={`shrink-0 font-mono text-[12.5px] tnum ${active ? 'text-sim' : 'text-mute'}`}>
-            {active ? `${rs.run.id} · ${fmtRunClock(twin.t - rs.run.startT)} · ${playing ? 'running' : 'paused'}` : 'Ready'}
+            {active && <span className="max-sm:hidden">{rs.run.id} · </span>}
+            {active ? `${fmtRunClock(twin.t - rs.run.startT)} · ${playing ? 'running' : 'paused'}` : 'Ready'}
           </span>
         </div>
         <div role="group" aria-label="Run" className="grid grid-cols-4 gap-2 whitespace-nowrap xl:w-[560px]">

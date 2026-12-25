@@ -16,7 +16,7 @@ function LiftTable({ m, onSelect }: { m: LiftModel; onSelect?: (id: string) => v
   return (
     <Panel title="Lift status" pad={false}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-[13px]">
+        <table className="pin-first w-full min-w-[720px] text-[13px]">
           <thead>
             <tr className="border-b border-line text-left text-[12px] text-mute">
               {['Lift', 'Type', 'Floors served', 'Floor', 'Direction', 'Next stop', 'Door', 'State', 'Supply', 'Trips'].map((h) => (
