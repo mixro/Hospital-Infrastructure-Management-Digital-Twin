@@ -157,7 +157,7 @@ export default function SimulationPage() {
   const rs = twin.rs;
   const active = !!rs && !rs.complete;
   const [scenarioId, setScenarioId] = useState(() => (rs && !rs.scenario.hidden ? rs.scenario.id : SCENARIOS[0].id));
-  const [chosenMode, setMode] = useState<RunMode>(twin.mode);
+  const [chosenMode, setMode] = useState<RunMode>(rs && !rs.scenario.hidden ? twin.mode : 'automatic');
   const [extra, setExtra] = useState<FaultInjection[]>([]);
   const [sel, setSel] = useState('ATS-1');
   const [side, setSide] = useState<SideTab>('timeline');
