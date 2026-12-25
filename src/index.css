@@ -397,9 +397,9 @@ h4 {
 
 /* Scroll boxes anchor absolutely positioned children (such as screen-reader-only
    labels inside wide tables), so those children scroll with the box instead of
-   widening the page on phones. Base layer, so any position utility still wins. */
+   widening the page on phones or adding empty space below it. Base layer, so any position utility still wins. */
 @layer base {
-  :where(.overflow-x-auto, .overflow-auto) {
+  :where(.overflow-x-auto, .overflow-y-auto, .overflow-auto) {
     position: relative;
   }
 }
