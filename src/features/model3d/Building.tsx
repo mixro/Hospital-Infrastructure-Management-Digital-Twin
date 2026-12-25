@@ -1,6 +1,6 @@
-import { Edges, Html, OrbitControls } from '@react-three/drei';
+import { Edges, Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import * as THREE from 'three';
 import type { Department } from '@/domain/types';
 import type { TwinEngine } from '@/engine/engine';
@@ -29,6 +29,7 @@ import {
   type DeptState,
   type Overlay,
 } from './layout3d';
+import { Glide } from '../schematic/anim';
 import { Beds, DeptPatch, Equipment, FloorPlan, PlanFinish } from './Interior';
 import Services, { yOfFactory } from './Services';
 import { SERVICES, activityOf, inService, liveCtx } from './services3d';
@@ -118,7 +119,7 @@ function exteriorLook(t: TwinEngine, d: Department, st: DeptState): Look {
   return { color: '#ffe6bd', emissive: 0.8, pulse: false, text: 'normal' };
 }
 
-function DeptBox({
+const DeptBox = memo(function DeptBox({
   d,
   y,
   look,
@@ -130,12 +131,13 @@ function DeptBox({
 }: {
   d: Department;
   y: number;
+  /** Compared by value below: it is worked out again on every update. */
   look: Look;
   mode: ViewMode;
   dim: boolean;
   selected: boolean;
   label: boolean;
-  onSelect: () => void;
+  onSelect: (s: Selection) => void;
 }) {
   const [hover, setHover] = useState(false);
   const portal = useLabelPortal();
@@ -155,7 +157,7 @@ function DeptBox({
         castShadow={!ext}
         onClick={(e) => {
           stop(e);
-          if (!dim) onSelect();
+          if (!dim) onSelect({ kind: 'dept', id: d.id });
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
@@ -189,6 +191,10 @@ function DeptBox({
       )}
     </group>
   );
+}, sameExceptLook);
+
+function sameExceptLook<P extends { look: Look }>(a: P, b: P): boolean {
+  return (Object.keys(b) as (keyof P)[]).every((k) => (k === 'look' ? (Object.keys(b.look) as (keyof Look)[]).every((q) => a.look[q] === b.look[q]) : Object.is(a[k], b[k])));
 }
 
 // Floor: slab edge, curtain wall, mullions, corner columns.
@@ -218,7 +224,7 @@ function Mullions({ y, opacity }: { y: number; opacity: number }) {
   );
 }
 
-function Floor({ level, y, mode, dim, name }: { level: number; y: number; mode: ViewMode; dim: boolean; name: string }) {
+const Floor = memo(function Floor({ level, y, mode, dim, name }: { level: number; y: number; mode: ViewMode; dim: boolean; name: string }) {
   const portal = useLabelPortal();
   const ext = mode === 'exterior';
   const inside = mode === 'interior';
@@ -263,9 +269,9 @@ function Floor({ level, y, mode, dim, name }: { level: number; y: number; mode: 
       )}
     </group>
   );
-}
+});
 
-function RoomBox({ id, y, dim }: { id: string; y: number; dim: boolean }) {
+const RoomBox = memo(function RoomBox({ id, y, dim }: { id: string; y: number; dim: boolean }) {
   const r = ROOM_PLATE[id];
   const [x, z] = toWorld(r.x + r.w / 2, r.z + r.d / 2);
   return (
@@ -274,7 +280,7 @@ function RoomBox({ id, y, dim }: { id: string; y: number; dim: boolean }) {
       <meshStandardMaterial color="#64748b" transparent opacity={dim ? 0.05 : 0.35} />
     </mesh>
   );
-}
+});
 
 // Roof: parapet, plant, helipad, signage, aviation light.
 function Fan({ x, y, z, running }: { x: number; y: number; z: number; running: boolean }) {
@@ -315,7 +321,7 @@ function Blink({ position, color, period = 1.6, phase = 0, size = 0.05 }: { posi
   );
 }
 
-function Roof({ y, dim, cut, plant, towersRunning }: { y: number; dim: boolean; cut: boolean; plant: boolean; towersRunning: boolean[] }) {
+const Roof = memo(function Roof({ y, dim, cut, plant, tower1, tower2 }: { y: number; dim: boolean; cut: boolean; plant: boolean; tower1: boolean; tower2: boolean }) {
   const sign = useTextTexture('MERIDIAN REFERRAL HOSPITAL', { w: 1024, h: 96, fg: '#f8fafc', font: '600 64px "Barlow Semi Condensed", Arial, sans-serif' });
   const cross = useTextTexture('+', { w: 128, h: 128, fg: '#ffffff', bg: '#d62839', font: 'bold 128px Arial, sans-serif' });
   const heli = useTextTexture('H', { w: 256, h: 256, fg: '#f8fafc', font: 'bold 190px Arial, sans-serif' });
@@ -362,7 +368,7 @@ function Roof({ y, dim, cut, plant, towersRunning }: { y: number; dim: boolean; 
                 [0.24, -1.75],
                 [-0.24, -1.25],
                 [0.24, -1.25],
-              ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={towersRunning[i]} />)}
+              ].map(([fx, fz]) => <Fan key={`${fx}${fz}`} x={cx + fx} y={top + 0.51} z={fz} running={i ? tower2 : tower1} />)}
           </group>
         ))}
       {[0, 1, 2].map((i) => (
@@ -406,7 +412,7 @@ function Roof({ y, dim, cut, plant, towersRunning }: { y: number; dim: boolean; 
       </mesh>
     </group>
   );
-}
+});
 
 // Site: ground, roads, parking, trees, canopies, ambulances.
 const RING = { x: 9.5, z: 7.6 };
@@ -525,9 +531,14 @@ function Ambulance({ moving, y, at, rotY = 0 }: { moving: boolean; y: number; at
   });
   return (
     <group ref={ref} position={at ? [at[0], y, at[1]] : [-RING.x, y, RING.z]} rotation={[0, rotY, 0]}>
-      <mesh position={[0, 0.17, 0]} raycast={() => null} castShadow>
+      <mesh position={[0, 0.17, 0]} raycast={() => null}>
         <boxGeometry args={[0.62, 0.3, 0.3]} />
         <meshStandardMaterial color="#f4f6f8" roughness={0.4} />
+      </mesh>
+      {/* Its own shadow: the shadows of the scene are drawn once and stay still. */}
+      <mesh position={[-0.02, 0.02, -0.05]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+        <planeGeometry args={[0.92, 0.42]} />
+        <meshBasicMaterial color="#000000" transparent opacity={0.4} depthWrite={false} />
       </mesh>
       {[0.152, -0.152].map((z) => (
         <mesh key={z} position={[0, 0.17, z]} raycast={() => null}>
@@ -535,7 +546,7 @@ function Ambulance({ moving, y, at, rotY = 0 }: { moving: boolean; y: number; at
           <meshStandardMaterial color="#d62839" />
         </mesh>
       ))}
-      <mesh position={[0.39, 0.12, 0]} raycast={() => null} castShadow>
+      <mesh position={[0.39, 0.12, 0]} raycast={() => null}>
         <boxGeometry args={[0.18, 0.2, 0.28]} />
         <meshStandardMaterial color="#e9edf1" />
       </mesh>
@@ -555,7 +566,7 @@ function Ambulance({ moving, y, at, rotY = 0 }: { moving: boolean; y: number; at
   );
 }
 
-function Site({ y, xray }: { y: number; xray: boolean }) {
+const Site = memo(function Site({ y, xray }: { y: number; xray: boolean }) {
   const er = useTextTexture('EMERGENCY', { w: 512, h: 96, fg: '#ffffff', bg: '#c1121f', font: 'bold 70px Arial, sans-serif' });
   const main = useTextTexture('MAIN ENTRANCE', { w: 512, h: 96, fg: '#0b1220', bg: '#e8edf2', font: '600 58px Arial, sans-serif' });
   const o = xray ? 0.3 : 1;
@@ -618,10 +629,10 @@ function Site({ y, xray }: { y: number; xray: boolean }) {
       </group>
     </group>
   );
-}
+});
 
 /** Night-sky dome with a horizon glow, drawn with a tiny shader so no image files are loaded. */
-function SkyDome() {
+const SkyDome = memo(function SkyDome() {
   const mat = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -640,10 +651,10 @@ function SkyDome() {
       <sphereGeometry args={[120, 32, 16]} />
     </mesh>
   );
-}
+});
 
 // Equipment markers and lifts (X-ray view).
-function Marker({
+const Marker = memo(function Marker({
   id,
   x,
   y,
@@ -662,7 +673,7 @@ function Marker({
   status: string;
   selected: boolean;
   dim: boolean;
-  onSelect: () => void;
+  onSelect: (s: Selection) => void;
 }) {
   const portal = useLabelPortal();
   const ring = status === 'critical' ? C.critical : status === 'warning' ? C.warning : null;
@@ -678,7 +689,7 @@ function Marker({
       <mesh
         onClick={(e) => {
           stop(e);
-          if (!dim) onSelect();
+          if (!dim) onSelect({ kind: 'asset', id });
         }}
         onPointerOver={() => !dim && (document.body.style.cursor = 'pointer')}
         onPointerOut={() => (document.body.style.cursor = '')}
@@ -699,10 +710,10 @@ function Marker({
       )}
     </group>
   );
-}
+});
 
 /** Faint department outlines, so a pipe can be placed without hiding it. */
-function DeptOutlines({ floorId, y, labels }: { floorId: string; y: number; labels: boolean }) {
+const DeptOutlines = memo(function DeptOutlines({ floorId, y, labels }: { floorId: string; y: number; labels: boolean }) {
   const portal = useLabelPortal();
   return (
     <>
@@ -723,20 +734,28 @@ function DeptOutlines({ floorId, y, labels }: { floorId: string; y: number; labe
       })}
     </>
   );
-}
+});
 
-function LiftCar({ x, z, targetY, color, selected, onSelect }: { x: number; z: number; targetY: number; color: string; selected: boolean; onSelect: () => void }) {
+function LiftCar({ x, z, targetY, exploded, color, selected, onSelect }: { x: number; z: number; targetY: number; exploded: boolean; color: string; selected: boolean; onSelect: () => void }) {
   const ref = useRef<THREE.Mesh>(null);
-  // Ease toward the simulated position so cars glide between 200 ms updates.
+  // The car glides from one simulated position to the next. When floors move apart it goes along at once.
+  const glide = useRef<Glide | null>(null);
+  const apart = useRef(exploded);
+  useLayoutEffect(() => {
+    const g = (glide.current ??= new Glide([targetY]));
+    g.aim([targetY], reducedMotion || apart.current !== exploded);
+    apart.current = exploded;
+    ref.current!.position.set(x, g.now[0], z);
+  }, [x, z, targetY, exploded]);
   useFrame((_, dt) => {
-    if (!ref.current) return;
-    const cur = ref.current.position.y;
-    ref.current.position.y = reducedMotion ? targetY : cur + (targetY - cur) * Math.min(1, dt * 6);
+    const g = glide.current;
+    if (!g || !ref.current) return;
+    g.step(dt);
+    ref.current.position.y = g.now[0];
   });
   return (
     <mesh
       ref={ref}
-      position={[x, targetY, z]}
       onClick={(e) => {
         stop(e);
         onSelect();
@@ -784,6 +803,25 @@ function CameraRig({ controls, flyKey, dest }: { controls: RefObject<OrbitContro
   return null;
 }
 
+/**
+ * Draws the shadow map only when the building changes shape. Nothing that moves casts a shadow, and drawing
+ * every wall and machine a second time on each frame took about half of the frame.
+ */
+function StillShadows({ of }: { of: string }) {
+  const gl = useThree((s) => s.gl);
+  const left = useRef(0);
+  useLayoutEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    left.current = 3; // parts that mount a frame or two later are caught as well
+  }, [gl, of]);
+  useFrame(() => {
+    if (left.current <= 0) return;
+    left.current--;
+    gl.shadowMap.needsUpdate = true;
+  });
+  return null;
+}
+
 const floorIdOf = (level: number) => (level === ROOF_LEVEL ? 'RF' : (FLOORS.find((f) => f.level === level)?.id ?? 'L0'));
 
 function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; fly: { key: number; spec: FlySpec } }) {
@@ -806,6 +844,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
   const roofShown = visible.L4 && (!inside || !focus || roofFocus);
   const yOf = useMemo(() => yOfFactory(floorY, roofTop, exploded), [roofTop, exploded]);
   const levelShown = useCallback((level: number) => (focus ? floorIdOf(level) === focus : level === ROOF_LEVEL ? visible.L4 : visible[floorIdOf(level)]), [focus, visible]);
+  const selectRun = useCallback((id: string) => onSelect({ kind: 'run', id }), [onSelect]);
   const isSel = (id: string) => selection?.kind === 'asset' && selection.id === id;
   const liftPos = (id: string) => lifts.find((l) => l.id === id)?.pos ?? 0;
   const liftCarY = (pos: number) => floorY(pos, exploded) + SLAB + 0.2;
@@ -846,6 +885,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
   return (
     <>
       <SkyDome />
+      <StillShadows of={`${mode} ${exploded} ${focus} ${JSON.stringify([visible, markers, p.services])}`} />
       <fog attach="fog" args={['#0b1424', 38, 95]} />
       <hemisphereLight args={['#9fb6d6', '#1a2420', svc ? 1.5 : inside ? 0.85 : 0.55]} />
       <directionalLight
@@ -901,19 +941,19 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
                 const sel = selection?.kind === 'dept' && selection.id === d.id;
                 if (inside) {
                   const o = overlayColor(overlay, twin, d, st);
-                  return <DeptPatch key={d.id} d={d} y={y} color={o.color} text={o.text} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
+                  return <DeptPatch key={d.id} d={d} y={y} color={o.color} text={o.text} selected={sel} label={deptLabel} onSelect={onSelect} />;
                 }
                 let look: Look;
                 if (xray) {
                   const o = overlayColor(overlay, twin, d, st);
                   look = { color: o.color, emissive: 0.1, pulse: st.status === 'critical' && overlay === 'status', text: o.text };
                 } else look = exteriorLook(twin, d, st);
-                return <DeptBox key={d.id} d={d} y={y} look={look} mode={mode} dim={dim} selected={sel} label={deptLabel} onSelect={() => onSelect({ kind: 'dept', id: d.id })} />;
+                return <DeptBox key={d.id} d={d} y={y} look={look} mode={mode} dim={dim} selected={sel} label={deptLabel} onSelect={onSelect} />;
               })}
           </group>
         );
       })}
-      {roofShown && <Roof y={roofBase} dim={(dimFloor('L4') && !inside) || xray || svc || (inside && !roofFocus)} cut={inside} plant={!svc} towersRunning={hvac.towers.map((x) => x.running)} />}
+      {roofShown && <Roof y={roofBase} dim={(dimFloor('L4') && !inside) || xray || svc || (inside && !roofFocus)} cut={inside} plant={!svc} tower1={!!hvac.towers[0]?.running} tower2={!!hvac.towers[1]?.running} />}
       {xray && visible.L4 && <RoomBox id="RM-ROOF" y={roofTop - SLAB} dim={dimFloor('L4')} />}
       {inside &&
         PLACEMENTS.filter((pl) => markers[pl.asset.subsystem]).map((pl) => {
@@ -928,7 +968,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
               selected={isSel(pl.asset.id)}
               showLabel={labels && focus === fid}
               act={activityOf(ctx, pl.asset.id)}
-              onSelect={() => onSelect({ kind: 'asset', id: pl.asset.id })}
+              onSelect={onSelect}
             />
           );
         })}
@@ -941,7 +981,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
           visible={levelShown}
           only={focus ? (focus === 'RF' ? ROOF_LEVEL : (FLOORS.find((f) => f.id === focus)?.level ?? null)) : null}
           selected={selection?.kind === 'run' ? selection.id : null}
-          onSelect={(id) => onSelect({ kind: 'run', id })}
+          onSelect={selectRun}
         />
       )}
       {svc &&
@@ -957,7 +997,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
               selected={isSel(pl.asset.id)}
               showLabel={labels && focus === floorIdOf(pl.level) && !pl.asset.id.startsWith('NC-')}
               act={activityOf(ctx, pl.asset.id)}
-              onSelect={() => onSelect({ kind: 'asset', id: pl.asset.id })}
+              onSelect={onSelect}
             />
           );
         })}
@@ -979,7 +1019,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
               status={assetStatus(twin, pl.asset.id)}
               selected={isSel(pl.asset.id)}
               dim={dimFloor(floorId)}
-              onSelect={() => onSelect({ kind: 'asset', id: pl.asset.id })}
+              onSelect={onSelect}
             />
           );
         })}
@@ -1002,7 +1042,7 @@ function Scene(p: SceneProps & { controls: RefObject<OrbitControlsImpl | null>; 
                   <meshStandardMaterial color="#94a3b8" transparent opacity={0.12} depthWrite={false} />
                 </mesh>
               )}
-              <LiftCar x={x} z={z} targetY={liftCarY(l.pos)} color={col} selected={isSel(l.id)} onSelect={() => onSelect({ kind: 'asset', id: l.id })} />
+              <LiftCar x={x} z={z} targetY={liftCarY(l.pos)} exploded={exploded} color={col} selected={isSel(l.id)} onSelect={() => onSelect({ kind: 'asset', id: l.id })} />
             </group>
           );
         })}
@@ -1014,6 +1054,14 @@ const Building = forwardRef<BuildingHandle, SceneProps>(function Building(props,
   const controls = useRef<OrbitControlsImpl | null>(null);
   const labels = useRef<HTMLDivElement>(null);
   const [fly, setFly] = useState<{ key: number; spec: FlySpec }>({ key: 0, spec: {} });
+  // Sharpness drops a step when the graphics card cannot keep up, so motion stays smooth.
+  const [sharp, setSharp] = useState(2);
+  // The scene is drawn again only when its props change, so callers may pass a new function each time.
+  const latest = useRef(props.onSelect);
+  useEffect(() => {
+    latest.current = props.onSelect;
+  });
+  const onSelect = useCallback((s: Selection) => latest.current(s), []);
   useImperativeHandle(
     ref,
     () => ({
@@ -1028,13 +1076,14 @@ const Building = forwardRef<BuildingHandle, SceneProps>(function Building(props,
       <Canvas
         shadows
         camera={{ position: CAM_START.toArray(), fov: 40, near: 0.05, far: 300 }}
-        dpr={[1, 2]}
+        dpr={[1, sharp]}
         gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping }}
-        onPointerMissed={() => props.onSelect(null)}
+        onPointerMissed={() => onSelect(null)}
         aria-label="3D model of the hospital building"
       >
         <LabelLayer.Provider value={labels}>
-          <Scene {...props} controls={controls} fly={fly} />
+          <PerformanceMonitor onDecline={() => setSharp((x) => Math.max(1, x - 0.5))} />
+          <Scene {...props} onSelect={onSelect} controls={controls} fly={fly} />
         </LabelLayer.Provider>
       </Canvas>
       <div ref={labels} className="pointer-events-none absolute inset-0 overflow-hidden" />

@@ -34,7 +34,7 @@ function Engine({ x, y, speed, health }: { x: number; y: number; speed: number; 
   const a = useRef(0);
   useMotion((dt) => {
     a.current += dt * (3 + 11 * speed);
-    refs.current.forEach((r, i) => r?.setAttribute('y', (y + 26 + 9 * Math.sin(a.current + (i * Math.PI * 2) / 3)).toFixed(1)));
+    refs.current.forEach((r, i) => r?.setAttribute('y', (y + 26 + 9 * Math.sin(a.current + (i * Math.PI * 2) / 3)).toFixed(2)));
   }, speed > 0.01);
   const line = health === 'crit' ? '#ef5350' : health === 'warn' ? AMBER : health === 'off' ? 'var(--faint)' : 'var(--eq-line)';
   return (
@@ -67,8 +67,8 @@ function Exhaust({ x, y, on }: { x: number; y: number; on: boolean }) {
     t.current = (t.current + dt * 0.7) % 1;
     [...(ref.current?.children ?? [])].forEach((c, i) => {
       const k = (t.current + i / 3) % 1;
-      c.setAttribute('cy', (y - k * 34).toFixed(1));
-      c.setAttribute('r', (3 + k * 7).toFixed(1));
+      c.setAttribute('cy', (y - k * 34).toFixed(2));
+      c.setAttribute('r', (3 + k * 7).toFixed(2));
       c.setAttribute('opacity', (0.5 * (1 - k)).toFixed(2));
     });
   }, on);

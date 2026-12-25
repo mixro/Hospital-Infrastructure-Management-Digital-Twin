@@ -2,6 +2,7 @@
  * Section through the building: departments floor by floor, plant at the bottom and on the roof, and
  * the risers that carry each service between them. Everything shown moves only when it runs.
  */
+import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Severity } from '@/domain/types';
 import { getModel } from '@/engine/subsystems';
@@ -13,6 +14,7 @@ import { fmtNum } from '@/lib/format';
 import { DEPARTMENTS, FLOORS, WARDS } from '@/seed/hospital';
 import { AHUS } from '@/seed/subsystemAssets';
 import { useTwin } from '@/store/twinStore';
+import { useGlide } from '../schematic/anim';
 import { FanSymbol, Flow, Hit, Spin, tempColor, type Health } from '../schematic/symbols';
 
 const TINT = { warn: '#e3a32b', crit: '#ef5350', sim: '#5b9dff' };
@@ -42,6 +44,21 @@ function Level({ x, y, w, h, pct }: { x: number; y: number; w: number; h: number
       <rect x={x} y={y} width={w} height={h} rx={3} fill="var(--panel)" stroke="var(--eq-line)" strokeWidth={1.6} />
       <rect x={x + 2} y={y + h - 2 - f} width={w - 4} height={f} fill="#5a93c4" opacity={0.75} className="wave" />
     </g>
+  );
+}
+
+function LiftBar({ x, top, y, w, color }: { x: number; top: number; y: number; w: number; color: string }) {
+  const rope = useRef<SVGPathElement>(null);
+  const car = useRef<SVGRectElement>(null);
+  useGlide([y], ([at]) => {
+    rope.current?.setAttribute('d', `M${x + w / 2} ${top} V${at.toFixed(2)}`);
+    car.current?.setAttribute('y', at.toFixed(2));
+  });
+  return (
+    <>
+      <path ref={rope} stroke="var(--faint)" strokeWidth={0.8} />
+      <rect ref={car} x={x + 1} width={w - 2} height={22} rx={1.5} fill={color} />
+    </>
   );
 }
 
@@ -207,8 +224,7 @@ export default function BuildingSection({ compact = false }: { compact?: boolean
             return (
               <g key={l.id}>
                 <rect x={x} y={top + 4} width={shaft} height={b1 + ROW - top - 8} fill="var(--panel)" stroke="var(--line-2)" strokeWidth={0.8} />
-                <path d={`M${x + shaft / 2} ${top + 4} V${y}`} stroke="var(--faint)" strokeWidth={0.8} />
-                <rect className="glide" x={x + 1} y={0} width={shaft - 2} height={22} rx={1.5} fill={col} style={{ transform: `translateY(${y}px)` }} />
+                <LiftBar x={x} top={top + 4} y={y} w={shaft} color={col} />
               </g>
             );
           })}

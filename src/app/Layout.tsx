@@ -40,8 +40,10 @@ function GlobalDrill() {
 function SimBanner() {
   const { twin } = useTwin();
   const run = useTwinStore((s) => s.run);
+  const loc = useLocation();
   const rs = twin.rs;
-  if (!rs || rs.complete) return null;
+  // The Simulation Center shows the same warning and controls in its own bar.
+  if (!rs || rs.complete || loc.pathname === '/simulation') return null;
   const st = STAGES.find((s) => s.id === rs.stage)!;
   const playing = source.clock.playing;
   return (

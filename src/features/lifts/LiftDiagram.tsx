@@ -1,6 +1,8 @@
 import type { Call, Lift, LiftModel, LiftState } from '@/engine/subsystems/lifts';
 import { LIFTS } from '@/seed/subsystemAssets';
 import { Arrow, Diagram, Hit, Spin, type Health } from '../schematic/symbols';
+import { useRef } from 'react';
+import { useGlide } from '../schematic/anim';
 import type { DiagramProps } from '../system/SystemPage';
 
 export const FLOOR_LABEL: Record<number, string> = { [-1]: 'B1', 0: 'L0', 1: 'L1', 2: 'L2', 3: 'L3', 4: 'L4' };
@@ -58,8 +60,22 @@ function Shaft({ l, x, sel, onSelect }: { l: Lift; x: number; sel: string; onSel
   const bottom = slab(min) + 4;
   const mid = x + 38;
   // Counterweight: as heavy as the car and half its load, so the motor only lifts the difference.
-  const cwY = slab(4) - 50 + (l.pos - min) * ((bottom - 60 - (slab(4) - 50)) / (4 - min));
-  const half = 27 * (1 - l.doorPos * 0.86);
+  const cwTop = slab(4) - 50;
+  const cwPerFloor = (bottom - 60 - cwTop) / (4 - min);
+  const car = useRef<SVGGElement>(null);
+  const weight = useRef<SVGGElement>(null);
+  const ropes = useRef<SVGPathElement>(null);
+  const doors = useRef<(SVGRectElement | null)[]>([]);
+  useGlide([l.pos, l.doorPos], ([pos, door]) => {
+    const carY = slab(4) + (4 - pos) * ROW;
+    const cwY = cwTop + (pos - min) * cwPerFloor;
+    const half = 27 * (1 - door * 0.86);
+    car.current?.setAttribute('transform', `translate(0 ${carY.toFixed(2)})`);
+    weight.current?.setAttribute('transform', `translate(0 ${cwY.toFixed(2)})`);
+    ropes.current?.setAttribute('d', `M${mid} ${top - 10} V${(carY - 52).toFixed(2)} M${x + 81} ${top - 10} V${cwY.toFixed(2)}`);
+    for (const r of doors.current) r?.setAttribute('width', half.toFixed(2));
+    doors.current[1]?.setAttribute('x', (mid + 27 - half).toFixed(2));
+  });
   return (
     <Hit label={`${l.id}, ${LIFT_TEXT[l.st]}, floor ${FLOOR_LABEL[l.floor]}`} selected={sel === l.id} onClick={() => onSelect(l.id)} box={[x - 4, 34, SHAFT - 2, bottom - 28]}>
       <text x={x + 46} y={50} textAnchor="middle" className="lbl">
@@ -73,23 +89,23 @@ function Shaft({ l, x, sel, onSelect }: { l: Lift; x: number; sel: string; onSel
         <path key={f} d={`M${x} ${slab(f)} h6 M${x + 86} ${slab(f)} h6`} stroke="var(--eq-line)" strokeWidth={2} />
       ))}
       {/* ropes over the drive wheel */}
-      <path d={`M${mid} ${top - 10} V${slab(l.floor) - 40} M${x + 81} ${top - 10} V${cwY}`} stroke="var(--eq-line)" strokeWidth={1.4} />
+      <path ref={ropes} stroke="var(--eq-line)" strokeWidth={1.4} />
       <circle cx={mid + 21} cy={top - 12} r={13} fill="var(--panel)" stroke={line} strokeWidth={2} />
       <Spin x={mid + 21} y={top - 12} speed={Math.abs(l.v) * 1.6}>
         <path d={`M${mid + 21 - 11} ${top - 12} h22 M${mid + 21} ${top - 23} v22`} stroke={line} strokeWidth={2} />
       </Spin>
-      <g className="glide" style={{ transform: `translate(0px, ${cwY}px)` }}>
+      <g ref={weight}>
         <rect x={x + 76} y={0} width={11} height={42} rx={1.5} fill="var(--eq-line)" />
       </g>
       {l.target !== null && <path d={`M${x + 70} ${slab(l.target) - 24} l-6 -5 v10 Z`} fill={LIT} />}
-      <g className="glide" style={{ transform: `translate(0px, ${slab(4) + (4 - l.pos) * ROW}px)` }}>
+      <g ref={car}>
         <rect x={mid - 29} y={-52} width={58} height={50} rx={2} fill="var(--panel)" stroke={line} strokeWidth={2.6} />
         {Array.from({ length: Math.min(3, Math.ceil(l.people / 2)) }, (_, i) => (
           <Person key={i} x={mid - 14 + i * 14} y={-4} />
         ))}
         {/* doors slide apart */}
-        <rect x={mid - 27} y={-50} width={half} height={46} fill="var(--eq-on)" stroke={line} strokeWidth={1.2} opacity={0.94} />
-        <rect x={mid + 27 - half} y={-50} width={half} height={46} fill="var(--eq-on)" stroke={line} strokeWidth={1.2} opacity={0.94} />
+        <rect ref={(r) => void (doors.current[0] = r)} x={mid - 27} y={-50} height={46} fill="var(--eq-on)" stroke={line} strokeWidth={1.2} opacity={0.94} />
+        <rect ref={(r) => void (doors.current[1] = r)} y={-50} height={46} fill="var(--eq-on)" stroke={line} strokeWidth={1.2} opacity={0.94} />
         {l.dir !== 'none' && <Arrow x={mid} y={-27} dir={l.dir === 'up' ? 'u' : 'd'} color={LIT} />}
         {l.st === 'FAULT' && (
           <text x={mid} y={-20} textAnchor="middle" className="lbl blink" style={{ fill: '#ef5350', fontSize: 22 }}>

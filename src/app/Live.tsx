@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import type { Alarm, Subsystem } from '@/domain/types';
 import { SUBSYSTEM_ROUTE } from '@/features/alarms/AlarmsPage';
 import { fmtTime } from '@/lib/format';
@@ -44,6 +44,7 @@ const MAX_TOASTS = 3;
 /** Pop-up cards for newly raised warning and critical alarms. */
 export function AlarmToasts() {
   const { twin, v } = useTwin();
+  const onSimulation = useLocation().pathname === '/simulation';
   const seen = useRef<Set<string> | null>(null);
   const [items, setItems] = useState<ToastItem[]>([]);
   const [more, setMore] = useState(0);
@@ -81,7 +82,11 @@ export function AlarmToasts() {
   };
   if (!items.length && !more) return null;
   return (
-    <div className="no-print fixed right-3 top-16 z-50 flex w-[min(360px,92vw)] flex-col gap-2" aria-live="polite">
+    // The Simulation Center keeps its run controls at the top, so alarms appear at the bottom there (one at a time on phones).
+    <div
+      className={`no-print fixed right-3 z-50 flex w-[min(360px,92vw)] flex-col gap-2 ${onSimulation ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-4 max-sm:[&>[role=status]:not(:first-child)]:hidden' : 'top-16'}`}
+      aria-live="polite"
+    >
       {items.map(({ alarm: a }) => {
         const crit = a.severity === 'critical';
         return (

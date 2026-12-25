@@ -15,7 +15,7 @@ function Band({ x1, y1, x2, y2, w, color, on = true }: { x1: number; y1: number;
   const o = useRef(0);
   useMotion((dt) => {
     o.current = (o.current - dt * 46) % 64;
-    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(1));
+    ref.current?.setAttribute('stroke-dashoffset', o.current.toFixed(2));
   }, on && w > 0.6);
   const mx = (x1 + x2) / 2;
   const d = `M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`;

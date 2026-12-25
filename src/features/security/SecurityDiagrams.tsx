@@ -2,7 +2,7 @@ import type { CallLevel, Door, SecurityModel } from '@/engine/subsystems/securit
 import { fmtNum } from '@/lib/format';
 import { WARDS } from '@/seed/hospital';
 import { DOORS } from '@/seed/services';
-import { Controller, Diagram, Hit, Signal, Tag } from '../schematic/symbols';
+import { Controller, Diagram, Hit, Move, Signal, Tag } from '../schematic/symbols';
 import type { DiagramProps } from '../system/SystemPage';
 
 type Props = DiagramProps & { m: SecurityModel };
@@ -16,10 +16,10 @@ function DoorFront({ d, x, y, h = 78 }: { d: Door; x: number; y: number; h?: num
   return (
     <g>
       <rect x={x - 3} y={y - 3} width={w + 6} height={h + 3} fill="var(--panel)" stroke={line} strokeWidth={3} />
-      <g className="glide" style={{ transform: `translate(${x}px, ${y}px) scaleX(${(1 - 0.78 * d.pos).toFixed(2)})` }}>
+      <Move to={[d.pos]} at={([k]) => `translate(${x} ${y}) scale(${(1 - 0.78 * k).toFixed(3)} 1)`}>
         <rect width={w} height={h} fill="var(--eq-on)" stroke={line} strokeWidth={1.6} />
         <circle cx={w - 7} cy={h / 2} r={2.6} fill={line} />
-      </g>
+      </Move>
     </g>
   );
 }
